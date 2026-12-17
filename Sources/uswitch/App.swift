@@ -13,6 +13,10 @@ enum App {
         // Set this before permission checks so a directly launched executable
         // behaves like the LSUIElement app bundle from its very first frame.
         NSApplication.shared.setActivationPolicy(.accessory)
+        // AX calls run on the main thread, which also services the event tap.
+        // The default timeout (~6 s) lets one hung app stall the tap until
+        // macOS bypasses it and shows its own switcher. Cap every AX call.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
         menuBar.install()
         UpdateChecker.shared.start()
 
