@@ -3,7 +3,7 @@ import ApplicationServices
 import CoreGraphics
 import ScreenCaptureKit
 
-// Temporary diagnostic: dumps what the switcher actually sees, so ghost windows
+// Diagnostic mode: dumps what the switcher actually sees, so ghost windows
 // and Space-assignment bugs can be told apart from guesses. Run with:
 //   dist/uswitch.app/Contents/MacOS/uswitch --diagnose
 @_silgen_name("_AXUIElementGetWindow")
