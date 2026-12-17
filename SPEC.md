@@ -10,17 +10,20 @@
 - MRU order — second item is the most-recently-used window.
 
 ## Preview
-- Each entry shows a live thumbnail (captured at open time, not cached).
+- Each entry shows a thumbnail of its window. Cached images show first, so the
+  overlay opens at once. Then every on-screen window is captured again in the
+  background, the ones with no cached image first.
+- An app's visible windows are also captured each time the app is activated or
+  deactivated.
 - All thumbnails rendered at equal size regardless of source window dimensions.
 - App icon overlaid as a badge on each thumbnail.
-- Windows whose live thumbnail can't be captured (on another Space) fall back
-  to their cached thumbnail, then to the app icon.
+- Windows on another Space use their cached thumbnail, or the app icon if there
+  is none.
 
 ## Minimized windows
 - Minimized windows are listed, not hidden.
 - They render as a compact icon + title strip (no thumbnail) beneath the active
-  tiles of their Space, under a small "Minimized" caption. The strip is smaller
-  than a full tile.
+  tiles of their Space. The strip is smaller than a full tile.
 - Tab skips them by default. Click one to restore and raise it, or press Fn
   while the switcher is open to step through minimized windows.
 - Fn alone never opens the overlay. Holding Fn repeats cycling using the macOS
@@ -73,7 +76,9 @@
   - whether minimized windows are shown, and whether Tab cycles through them;
   - thumbnail size (small / medium / large);
   - how much smaller non-current Spaces render in the overview;
-  - the flick delay.
+  - the opacity of the minimized icons;
+  - the flick delay;
+  - updates: the daily check, automatic install, and beta updates.
 - Values persist in UserDefaults and apply live, without a relaunch.
 - A "Reset to Defaults" button restores the shipped behaviour.
 
