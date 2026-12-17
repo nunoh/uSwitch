@@ -476,6 +476,7 @@ final class Switcher {
     private var selectedIndex: Int = 0
     private var hoveredIndex: Int?
     private var openGeneration: Int = 0
+    private var captureTask: Task<Void, Never>?
     private var openScreen: NSScreen?
     private var openSpaceIDs: Set<CGSSpaceID> = []
     // Height the overlay would have without the minimized strip. The panel is
@@ -586,7 +587,7 @@ final class Switcher {
         // separate curves, and the current Space's tiles would drift while they
         // settle. A single step keeps them exactly in place.
         render()
-        captureMissingThumbnails()
+        captureThumbnails(refreshCached: true)
     }
 
     private func open(mode: Mode, cycle: CycleSet) {
@@ -609,8 +610,8 @@ final class Switcher {
         positionAndShow()
         print("panel shown (\(mode), cycle=\(cycle)) in \(Int(Date().timeIntervalSince(t0) * 1000))ms (cached \(thumbnails.count)/\(windows.count))")
 
-        // Fall back to one-shot capture for windows we've never seen.
-        captureMissingThumbnails()
+        // The cached thumbnails are on screen; bring them up to date.
+        captureThumbnails(refreshCached: true)
     }
 
     // Populate `sections` for the active mode. Shared by open() and refresh so
@@ -685,18 +686,24 @@ final class Switcher {
         return result
     }
 
-    // One-shot capture for windows missing from the cache. Invalidates any
-    // earlier run so a stale snapshot cannot land after the list changed.
-    private func captureMissingThumbnails() {
-        let missing = windows.filter { thumbnails[$0.id] == nil && !$0.isMinimized && $0.isOnScreen }
-        guard !missing.isEmpty else { return }
+    // Capture on-screen windows in the background: first the ones with no cached
+    // thumbnail, then, with `refreshCached`, the ones whose cached thumbnail may
+    // be stale. A new run cancels the earlier one so that a stale snapshot
+    // cannot land after the list changed.
+    private func captureThumbnails(refreshCached: Bool) {
+        let visible = windows.filter { !$0.isMinimized && $0.isOnScreen }.map { $0.id }
+        let missing = visible.filter { thumbnails[$0] == nil }
+        let cached = refreshCached ? visible.filter { thumbnails[$0] != nil } : []
+        let ids = missing + cached
+        guard !ids.isEmpty else { return }
         openGeneration &+= 1
         let myGen = openGeneration
-        let ids = missing.map { $0.id }
-        Task.detached(priority: .userInitiated) { [weak self] in
+        captureTask?.cancel()
+        captureTask = Task.detached(priority: .userInitiated) { [weak self] in
             for id in ids {
+                guard !Task.isCancelled else { return }
                 if let img = Capture.snapshot(of: id) {
-                    await self?.applyMissing(img, for: id, generation: myGen)
+                    await self?.applyCapture(img, for: id, generation: myGen)
                 }
             }
         }
@@ -720,7 +727,8 @@ final class Switcher {
         clampSelection()
         hoveredIndex = nil
         render(animated: true)
-        captureMissingThumbnails()
+        // Missing only: a window may still be animating out of the Dock here.
+        captureThumbnails(refreshCached: false)
     }
 
     // The tile under the selection, whether it was chosen with Tab or hover.
@@ -818,7 +826,7 @@ final class Switcher {
         let generation = openGeneration
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let img = Capture.snapshot(of: id) else { return }
-            await self?.applyMissing(img, for: id, generation: generation)
+            await self?.applyCapture(img, for: id, generation: generation)
         }
     }
 
@@ -862,11 +870,15 @@ final class Switcher {
         }
     }
 
-    private func applyMissing(_ img: NSImage, for id: CGWindowID, generation: Int) {
-        guard openGeneration == generation, isOpen else { return }
+    private func applyCapture(_ img: NSImage, for id: CGWindowID, generation: Int) {
+        guard openGeneration == generation, isOpen,
+              windows.contains(where: { $0.id == id && !$0.isMinimized })
+        else { return }
         thumbnails[id] = img
         cache.store(img, for: id)
-        render()
+        // Tiles have a fixed size, so there is no need to measure and lay out
+        // the panel again for each image.
+        model.thumbnails[id] = img
     }
 
     // The windows the trigger key steps through, per the session's cycle set.
@@ -1015,6 +1027,7 @@ final class Switcher {
         revealWorkItem = nil
         revealed = false
         openGeneration &+= 1
+        captureTask?.cancel()
         openSpaceIDs = []
         panel.alphaValue = 1
         panel.orderOut(nil)
