@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.0](https://github.com/nunoh/uSwitch/compare/v0.5.0...v0.6.0) (2026-12-17)
+
+
+### ✨ Features
+
+* new app icon ([#24](https://github.com/nunoh/uSwitch/issues/24)) ([d6ae204](https://github.com/nunoh/uSwitch/commit/d6ae204406109f1f3aaaf1663cd3321b4d7a6e48))
+* jump straight to a window with Cmd+1 to Cmd+9 while the switcher is open ([#19](https://github.com/nunoh/uSwitch/issues/19)) ([e6f95c5](https://github.com/nunoh/uSwitch/commit/e6f95c50a51ae0ffd6a3961fa9b3d92fa220d841))
+* hold Fn to keep cycling through minimized windows, or add Fn to the shortcut to cycle through all windows ([#19](https://github.com/nunoh/uSwitch/issues/19)) ([e6f95c5](https://github.com/nunoh/uSwitch/commit/e6f95c50a51ae0ffd6a3961fa9b3d92fa220d841))
+* see size and opacity changes in a live preview in Settings → Appearance ([#19](https://github.com/nunoh/uSwitch/issues/19)) ([e6f95c5](https://github.com/nunoh/uSwitch/commit/e6f95c50a51ae0ffd6a3961fa9b3d92fa220d841))
+* minimize and close windows on other Spaces, and press Cmd+M again to restore a minimized window ([#21](https://github.com/nunoh/uSwitch/issues/21)) ([ab3b974](https://github.com/nunoh/uSwitch/commit/ab3b974f963735f0dcb9dbf9c404308b09239160))
+* list empty Spaces in the all-Spaces overview ([#21](https://github.com/nunoh/uSwitch/issues/21)) ([ab3b974](https://github.com/nunoh/uSwitch/commit/ab3b974f963735f0dcb9dbf9c404308b09239160))
+* get new features early with "Receive beta updates" in Settings ([#20](https://github.com/nunoh/uSwitch/issues/20)) ([5121577](https://github.com/nunoh/uSwitch/commit/51215778ad6dd5f8f0a5bc26bb7132053c4ed8e4))
+* show release notes in the update window ([#22](https://github.com/nunoh/uSwitch/issues/22)) ([1701d9f](https://github.com/nunoh/uSwitch/commit/1701d9fc390e3864e3d9484da4b7504ee12fc68c))
+
+
+### 🐛 Fixes
+
+* show current thumbnails each time the switcher opens ([#25](https://github.com/nunoh/uSwitch/issues/25)) ([32d95fc](https://github.com/nunoh/uSwitch/commit/32d95fcc5829821d380b2793dd0b100c13b08e79))
+* keep Cmd+Tab working when an app stops responding ([#23](https://github.com/nunoh/uSwitch/issues/23)) ([d50c3a5](https://github.com/nunoh/uSwitch/commit/d50c3a55af5f555c6ffe1507b76dda02931fd4b3))
+
 ## [0.5.0](https://github.com/nunoh/uSwitch/compare/v0.4.0...v0.5.0) (2026-09-29)
 
 
