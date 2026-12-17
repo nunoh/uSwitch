@@ -13,6 +13,10 @@ enum App {
         // Set this before permission checks so a directly launched executable
         // behaves like the LSUIElement app bundle from its very first frame.
         NSApplication.shared.setActivationPolicy(.accessory)
+        // AX calls run on the main thread, which also services the event tap.
+        // The default timeout (~6 s) lets one hung app stall the tap until
+        // macOS bypasses it and shows its own switcher. Cap every AX call.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
         menuBar.install()
         UpdateChecker.shared.start()
 
@@ -55,8 +59,11 @@ enum App {
         tap.isActive  = { MainActor.assumeIsolated { switcher.isOpen } }
         tap.onTrigger = { MainActor.assumeIsolated { switcher.open() } }
         tap.onTriggerOverview = { MainActor.assumeIsolated { switcher.openOverview() } }
+        tap.onTriggerAll = { MainActor.assumeIsolated { switcher.openAll() } }
+        tap.onTriggerOverviewAll = { MainActor.assumeIsolated { switcher.openOverviewAll() } }
         tap.onCycle   = { backward in MainActor.assumeIsolated { switcher.cycle(backward: backward) } }
         tap.onCycleMinimized = { backward in MainActor.assumeIsolated { switcher.cycleMinimized(backward: backward) } }
+        tap.onSelectNumber = { number in MainActor.assumeIsolated { switcher.selectNumber(number) } }
         tap.onEscape  = { MainActor.assumeIsolated { switcher.close() } }
         tap.onCommit  = { MainActor.assumeIsolated { switcher.commit() } }
         tap.onQuit    = { MainActor.assumeIsolated { switcher.quitSelected() } }
@@ -94,12 +101,15 @@ enum App {
 
         let settings = Settings.shared
         print("✅ Ready.")
-        print("   \(settings.primaryHotkey.displayString) — open / cycle forward")
-        print("   +Shift — backward")
-        print("   Fn (while open) — cycle through minimized windows")
-        print("   \(settings.overviewHotkey.displayString) — all-Spaces overview")
+        print("   \(settings.primaryHotkey.displayString) — open / cycle open windows")
+        print("   \(settings.primaryHotkey.displayString) + Shift — cycle backward")
+        print("   \(settings.primaryHotkey.displayString) + Fn — cycle every window")
+        print("   Fn (while open) — step through minimized windows")
+        print("   \(settings.overviewHotkey.displayString) — all-Spaces overview (open windows)")
+        print("   \(settings.overviewHotkey.displayString) + Fn — all-Spaces, every window")
         print("   Esc — cancel (swallowed, will not reach iTerm)")
         print("   Cmd+Q / Cmd+W / Cmd+M — quit / close / minimize the selected window")
+        print("   Cmd+1…9 (while open) — switch to that window")
         print("   S / Cmd+F (while open) — toggle the all-Spaces overview")
         print("   Cmd+, (while open) — open Settings")
         print("   Release the modifier — switch to the selected window")

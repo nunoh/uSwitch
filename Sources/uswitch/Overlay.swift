@@ -21,15 +21,22 @@ final class OverlayPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-private let tileSpacing: CGFloat = 12
-private let overlayPadding: CGFloat = 20
+let tileSpacing: CGFloat = 12
+let overlayPadding: CGFloat = 20
 private let screenMargin: CGFloat = 80
 // Keeps the overlay clear of the menu bar / Dock when it is taller than the
 // centered content (i.e. when the minimized strip extends it downward).
 private let overlayVerticalMargin: CGFloat = 60
-private let minimizedTileWidth: CGFloat = 140
-private let minimizedTileHeight: CGFloat = 28
+// Minimized windows can't be thumbnail-captured, so each one is a single app
+// icon ("favicon") rather than a titled strip.
+private let minimizedTileSize: CGFloat = 30
 private let minimizedTileSpacing: CGFloat = 8
+// Extra breathing room above the minimized strip so the icons read as their
+// own row rather than crowding the window thumbnails above them.
+private let minimizedStripTopMargin: CGFloat = 8
+// Gap between Space sections in the overview, and each section's inset.
+private let overviewSectionSpacing: CGFloat = 8
+private let overviewSectionPadding: CGFloat = 10
 private let overlayCollectionBehavior: NSWindow.CollectionBehavior = [
     .moveToActiveSpace,
     .transient,
@@ -41,6 +48,10 @@ private let overlayCollectionBehavior: NSWindow.CollectionBehavior = [
 // How long a tile takes to leave the overlay after quit / close / minimize.
 // Short on purpose: a gentle fade and shrink, not a production.
 private let tileRemovalDuration: TimeInterval = 0.16
+// Minimizing instead sends the icon on a short flight from the tile down into
+// the icon strip. A little longer than a removal so the arc reads, and the
+// panel resize uses the same duration so the strip grows in step with it.
+private let minimizeFlightDuration: TimeInterval = 0.34
 
 // A window paired with its index in the flat selection order, so a tile can
 // report which slot it is without recomputing the layout.
@@ -63,6 +74,20 @@ struct OverlaySection: Identifiable {
     let minimizedPerRow: Int
     let active: [IndexedWindow]
     let minimized: [IndexedWindow]
+
+    // A copy with the minimized strip removed and the given title.
+    func withoutMinimized(title: String?) -> OverlaySection {
+        OverlaySection(
+            id: id,
+            title: title,
+            isCurrent: isCurrent,
+            scale: scale,
+            maxTilesPerRow: maxTilesPerRow,
+            minimizedPerRow: minimizedPerRow,
+            active: active,
+            minimized: []
+        )
+    }
 }
 
 struct ThumbnailTile: View {
@@ -136,29 +161,32 @@ struct ThumbnailTile: View {
 }
 
 // A minimized window can't be thumbnail-captured, and a squashed preview reads
-// as "small window" rather than "in the Dock". A compact icon + title strip
-// conveys the state directly, and it is the same shape in both switcher modes.
+// as "small window" rather than "in the Dock". A single app icon conveys the
+// state directly, and it is the same shape in both switcher modes. The window
+// title is still available as a tooltip.
 struct MinimizedTile: View {
     let window: WindowInfo
     let selected: Bool
     let hovered: Bool
+    // Opacity of the icon when the tile is neither selected nor hovered.
+    let idleOpacity: CGFloat
 
     var body: some View {
-        HStack(spacing: 6) {
+        ZStack {
             if let icon = window.icon {
                 Image(nsImage: icon)
                     .resizable()
-                    .frame(width: 14, height: 14)
+                    .scaledToFit()
+                    .frame(width: minimizedTileSize - 10, height: minimizedTileSize - 10)
+                    .opacity(iconOpacity)
+            } else {
+                Text(String(window.appName.prefix(1)).uppercased())
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .opacity(iconOpacity)
             }
-            Text(label)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .truncationMode(.middle)
         }
-        .padding(.horizontal, 8)
-        .frame(width: minimizedTileWidth, height: minimizedTileHeight, alignment: .leading)
+        .frame(width: minimizedTileSize, height: minimizedTileSize)
         .background(
             RoundedRectangle(cornerRadius: 7)
                 .fill(fillColor)
@@ -167,10 +195,16 @@ struct MinimizedTile: View {
             RoundedRectangle(cornerRadius: 7)
                 .stroke(strokeColor, lineWidth: selected ? 2 : 1)
         )
+        .help(label)
     }
 
     private var label: String {
         window.title.isEmpty ? window.appName : window.title
+    }
+
+    // Faded while idle, solid when it is the target so it stays legible.
+    private var iconOpacity: CGFloat {
+        (selected || hovered) ? 1 : idleOpacity
     }
 
     private var fillColor: Color {
@@ -188,23 +222,11 @@ struct MinimizedTile: View {
 
 struct SectionHeader: View {
     let title: String
-    let isCurrent: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(title.uppercased())
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.75))
-            if isCurrent {
-                Text("current")
-                    .font(.system(size: 9, weight: .bold))
-                    .textCase(.uppercase)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(Capsule().fill(Color.accentColor))
-                    .foregroundStyle(.white)
-            }
-        }
+        Text(title.uppercased())
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(.white.opacity(0.75))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 2)
     }
@@ -216,20 +238,48 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-struct OverlayView: View {
-    let sections: [OverlaySection]
-    let thumbnails: [CGWindowID: NSImage]
-    let selectedIndex: Int
-    let hoveredIndex: Int?
-    let tile: TileMetrics
-    let maxHeight: CGFloat
-    let onSelect: (Int) -> Void
-    let onHover: (Int) -> Void
-    let onHoverEnd: (Int) -> Void
+// The overlay's render state. The hosting view observes a single, long-lived
+// instance so that SwiftUI sees steady updates instead of a brand-new root view
+// every render. That steady identity is what lets `@Namespace` (and therefore
+// `matchedGeometryEffect`) persist across a minimize.
+@MainActor
+final class OverlayModel: ObservableObject {
+    @Published var sections: [OverlaySection] = []
+    @Published var thumbnails: [CGWindowID: NSImage] = [:]
+    @Published var selectedIndex: Int = 0
+    @Published var hoveredIndex: Int?
+    @Published var tile: TileMetrics = Settings.shared.tileSize.metrics
+    @Published var maxHeight: CGFloat = 800
+    @Published var minimizedIconOpacity: CGFloat = CGFloat(Settings.defaultMinimizedIconOpacity)
+    var onSelect: (Int) -> Void = { _ in }
+    var onHover: (Int) -> Void = { _ in }
+    var onHoverEnd: (Int) -> Void = { _ in }
+}
 
+struct OverlayView: View {
+    @ObservedObject var model: OverlayModel
+    // Shared between a window's active thumbnail and its minimized icon so that
+    // minimizing sends the icon flying from the tile down into the icon strip.
+    // Owned by the persistent host, so it survives every render pass.
+    let iconFlight: Namespace.ID
+
+    private var sections: [OverlaySection] { model.sections }
+    private var thumbnails: [CGWindowID: NSImage] { model.thumbnails }
+    private var selectedIndex: Int { model.selectedIndex }
+    private var hoveredIndex: Int? { model.hoveredIndex }
+    private var tile: TileMetrics { model.tile }
+    private var maxHeight: CGFloat { model.maxHeight }
+    private var minimizedIconOpacity: CGFloat { model.minimizedIconOpacity }
+    private var onSelect: (Int) -> Void { model.onSelect }
+    private var onHover: (Int) -> Void { model.onHover }
+    private var onHoverEnd: (Int) -> Void { model.onHoverEnd }
+
+    // The overview always lists its Spaces, even the empty ones.
     private var isEmpty: Bool {
-        sections.allSatisfy { $0.active.isEmpty && $0.minimized.isEmpty }
+        !isOverview && sections.allSatisfy { $0.active.isEmpty && $0.minimized.isEmpty }
     }
+
+    private var isOverview: Bool { sections.contains { $0.title != nil } }
 
     // Only the all-Spaces overview tints its current Space (those sections carry
     // titles; the single current-Space switcher section does not).
@@ -238,7 +288,7 @@ struct OverlayView: View {
     }
 
     var body: some View {
-        let overview = sections.contains { $0.title != nil }
+        let overview = isOverview
         Group {
             if isEmpty {
                 Color.clear.frame(width: tile.width * 0.25, height: tile.height * 0.25)
@@ -247,41 +297,61 @@ struct OverlayView: View {
                 // overlay taller than the screen, and it must scroll down rather
                 // than run off the edge.
                 ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: overviewSectionSpacing) {
                         ForEach(sections) { section in
-                            if !section.active.isEmpty || !section.minimized.isEmpty {
-                                VStack(alignment: .leading, spacing: tileSpacing) {
-                                    if let title = section.title {
-                                        SectionHeader(title: title, isCurrent: section.isCurrent)
-                                    }
-                                    activeRows(
-                                        section.active,
-                                        scale: section.scale,
-                                        maxTilesPerRow: section.maxTilesPerRow
-                                    )
-                                    if !section.minimized.isEmpty {
-                                        minimizedBlock(
-                                            section.minimized,
-                                            maxTilesPerRow: section.minimizedPerRow
-                                        )
-                                    }
+                            VStack(alignment: .leading, spacing: tileSpacing) {
+                                if let title = section.title {
+                                    SectionHeader(title: title)
                                 }
-                                // In the all-Spaces overview, tint the current
-                                // Space's section so it reads at a glance even
-                                // without noticing the badge.
-                                .padding(overview ? 10 : 0)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(highlight(section) ? Color.accentColor.opacity(0.06) : .clear)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .strokeBorder(
-                                            highlight(section) ? Color.accentColor.opacity(0.25) : .clear,
-                                            lineWidth: 1
+                                if section.active.isEmpty && section.minimized.isEmpty {
+                                    Text("No windows")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.45))
+                                        .padding(.leading, 2)
+                                } else {
+                                    // Centered in the section, so the current
+                                    // Space's tiles keep the same horizontal
+                                    // position as in the plain switcher. The
+                                    // minimized strip is centered under them.
+                                    VStack(alignment: .center, spacing: tileSpacing) {
+                                        activeRows(
+                                            section.active,
+                                            scale: section.scale,
+                                            maxTilesPerRow: section.maxTilesPerRow
                                         )
-                                )
+                                        if !section.minimized.isEmpty {
+                                            minimizedBlock(
+                                                section.minimized,
+                                                maxTilesPerRow: section.minimizedPerRow
+                                            )
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                }
                             }
+                            // In the all-Spaces overview, tint the current
+                            // Space's section so it reads at a glance.
+                            .padding(overview ? overviewSectionPadding : 0)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .fill(highlight(section) ? Color.accentColor.opacity(0.06) : .clear)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(
+                                        highlight(section) ? Color.accentColor.opacity(0.25) : .clear,
+                                        lineWidth: 1
+                                    )
+                            )
+                            // The other Spaces fade in when the overview opens.
+                            // The transition carries its own animation, so the
+                            // layout still changes in one step and the current
+                            // Space's tiles do not move. Removal is instant, so
+                            // a leaving section never holds its space.
+                            .transition(.asymmetric(
+                                insertion: .opacity.animation(.easeOut(duration: 0.2)),
+                                removal: .identity
+                            ))
                         }
                     }
                     .padding(overlayPadding)
@@ -309,7 +379,7 @@ struct OverlayView: View {
                             scale: scale,
                             tile: tile
                         )
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        .matchedGeometryEffect(id: item.window.id, in: iconFlight)
                         .contentShape(Rectangle())
                         .onTapGesture { onSelect(item.index) }
                         .onContinuousHover { phase in
@@ -327,34 +397,30 @@ struct OverlayView: View {
     @ViewBuilder
     private func minimizedBlock(_ windows: [IndexedWindow], maxTilesPerRow: Int) -> some View {
         let rows = chunked(windows, size: max(1, maxTilesPerRow))
-        VStack(alignment: .leading, spacing: 6) {
-            Text("MINIMIZED")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white.opacity(0.45))
-                .padding(.leading, 2)
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    HStack(spacing: minimizedTileSpacing) {
-                        ForEach(row) { item in
-                            MinimizedTile(
-                                window: item.window,
-                                selected: item.index == selectedIndex,
-                                hovered: item.index == hoveredIndex
-                            )
-                            .transition(.scale(scale: 0.9).combined(with: .opacity))
-                            .contentShape(Rectangle())
-                            .onTapGesture { onSelect(item.index) }
-                            .onContinuousHover { phase in
-                                switch phase {
-                                case .active: onHover(item.index)
-                                case .ended: onHoverEnd(item.index)
-                                }
+        VStack(alignment: .center, spacing: 6) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: minimizedTileSpacing) {
+                    ForEach(row) { item in
+                        MinimizedTile(
+                            window: item.window,
+                            selected: item.index == selectedIndex,
+                            hovered: item.index == hoveredIndex,
+                            idleOpacity: minimizedIconOpacity
+                        )
+                        .matchedGeometryEffect(id: item.window.id, in: iconFlight)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onSelect(item.index) }
+                        .onContinuousHover { phase in
+                            switch phase {
+                            case .active: onHover(item.index)
+                            case .ended: onHoverEnd(item.index)
                             }
                         }
                     }
                 }
             }
         }
+        .padding(.top, minimizedStripTopMargin)
     }
 
     private func chunked<T>(_ array: [T], size: Int) -> [[T]] {
@@ -365,9 +431,24 @@ struct OverlayView: View {
     }
 }
 
+// The panel's permanent root view. Because it is installed once and never
+// replaced, its `@Namespace` outlives every render pass.
+struct OverlayRoot: View {
+    @ObservedObject var model: OverlayModel
+    @Namespace private var iconFlight
+
+    var body: some View {
+        OverlayView(model: model, iconFlight: iconFlight)
+    }
+}
+
 @MainActor
 final class Switcher {
     enum Mode { case currentSpace, allSpaces }
+
+    // Which windows the trigger key steps through: the open ones, the minimized
+    // ones, or both together. Fixed by how the overlay was opened.
+    enum CycleSet { case open, all }
 
     // One visual group, in display order. `active` precedes `minimized`, which
     // is exactly the flat selection order the switcher cycles through.
@@ -380,9 +461,14 @@ final class Switcher {
     }
 
     private let panel = OverlayPanel()
-    private var hosting: NSHostingView<OverlayView>?
+    // The single, long-lived render state observed by the hosting view. Mutating
+    // this (inside `withAnimation`) is what animates the overlay — the root view
+    // itself is installed once and never swapped.
+    private let model = OverlayModel()
+    private var hosting: NSHostingView<OverlayRoot>?
     private var sections: [SpaceSection] = []
     private var mode: Mode = .currentSpace
+    private var cycleSet: CycleSet = .open
     // Window ids in the enumerator's front-to-back (MRU) order, before grouping.
     // Used to pick the default target independent of section order.
     private var loadOrder: [CGWindowID] = []
@@ -390,6 +476,7 @@ final class Switcher {
     private var selectedIndex: Int = 0
     private var hoveredIndex: Int?
     private var openGeneration: Int = 0
+    private var captureTask: Task<Void, Never>?
     private var openScreen: NSScreen?
     private var openSpaceIDs: Set<CGSSpaceID> = []
     // Height the overlay would have without the minimized strip. The panel is
@@ -397,7 +484,10 @@ final class Switcher {
     // minimized windows grows it downward instead of nudging the live
     // thumbnails up.
     private var anchorHeight: CGFloat = 0
-    // True while Fn-cycling has the selection on a minimized tile.
+    // How far below its plain-switcher position the overview's panel top sits,
+    // so the current Space's tiles stay put when switching between the two.
+    private var anchorOffset: CGFloat = 0
+    // True while the minimized-window cycle has selected a minimized tile.
     private var browsingMinimized = false
     private var openMouseLocation: CGPoint = .zero
     private var hoverArmed = false
@@ -424,6 +514,17 @@ final class Switcher {
 
     init(cache: ThumbnailCache) {
         self.cache = cache
+        // Tile interactions are routed through the model (its callbacks are
+        // plain stored closures, unlike the old per-render view closures).
+        model.onSelect = { [weak self] idx in
+            MainActor.assumeIsolated { self?.commit(at: idx) }
+        }
+        model.onHover = { [weak self] idx in
+            MainActor.assumeIsolated { self?.hover(over: idx) }
+        }
+        model.onHoverEnd = { [weak self] idx in
+            MainActor.assumeIsolated { self?.hoverEnded(at: idx) }
+        }
         activeSpaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification,
             object: nil,
@@ -456,9 +557,13 @@ final class Switcher {
         }
     }
 
-    func open() { open(mode: .currentSpace) }
+    func open() { open(mode: .currentSpace, cycle: Settings.shared.minimizedInCycle ? .all : .open) }
 
-    func openOverview() { open(mode: .allSpaces) }
+    func openAll() { open(mode: .currentSpace, cycle: .all) }
+
+    func openOverview() { open(mode: .allSpaces, cycle: Settings.shared.minimizedInCycle ? .all : .open) }
+
+    func openOverviewAll() { open(mode: .allSpaces, cycle: .all) }
 
     // Flip between the current-Space switcher and the all-Spaces overview while
     // the overlay stays open, keeping the selected window if it appears in both.
@@ -478,18 +583,23 @@ final class Switcher {
             selectedIndex = initialSelection()
         }
         hoveredIndex = nil
-        render(animated: true)
-        captureMissingThumbnails()
+        // No animation: the panel's frame and its content would animate on two
+        // separate curves, and the current Space's tiles would drift while they
+        // settle. A single step keeps them exactly in place.
+        render()
+        captureThumbnails(refreshCached: true)
     }
 
-    private func open(mode: Mode) {
+    private func open(mode: Mode, cycle: CycleSet) {
         let t0 = Date()
         active = true
         browsingMinimized = false
         self.mode = mode
+        self.cycleSet = cycle
         openScreen = currentScreen()
         loadWindows()
         selectedIndex = initialSelection()
+        clampSelection()
         hoveredIndex = nil
         openMouseLocation = NSEvent.mouseLocation
         hoverArmed = false
@@ -498,10 +608,10 @@ final class Switcher {
         })
         render()
         positionAndShow()
-        print("panel shown (\(mode)) in \(Int(Date().timeIntervalSince(t0) * 1000))ms (cached \(thumbnails.count)/\(windows.count))")
+        print("panel shown (\(mode), cycle=\(cycle)) in \(Int(Date().timeIntervalSince(t0) * 1000))ms (cached \(thumbnails.count)/\(windows.count))")
 
-        // Fall back to one-shot capture for windows we've never seen.
-        captureMissingThumbnails()
+        // The cached thumbnails are on screen; bring them up to date.
+        captureThumbnails(refreshCached: true)
     }
 
     // Populate `sections` for the active mode. Shared by open() and refresh so
@@ -572,21 +682,28 @@ final class Switcher {
                 minimized: parts.minimized
             ))
         }
-        return result.filter { !$0.active.isEmpty || !$0.minimized.isEmpty }
+        // Empty Spaces stay listed; the overlay marks them as empty.
+        return result
     }
 
-    // One-shot capture for windows missing from the cache. Invalidates any
-    // earlier run so a stale snapshot cannot land after the list changed.
-    private func captureMissingThumbnails() {
-        let missing = windows.filter { thumbnails[$0.id] == nil && !$0.isMinimized && $0.isOnScreen }
-        guard !missing.isEmpty else { return }
+    // Capture on-screen windows in the background: first the ones with no cached
+    // thumbnail, then, with `refreshCached`, the ones whose cached thumbnail may
+    // be stale. A new run cancels the earlier one so that a stale snapshot
+    // cannot land after the list changed.
+    private func captureThumbnails(refreshCached: Bool) {
+        let visible = windows.filter { !$0.isMinimized && $0.isOnScreen }.map { $0.id }
+        let missing = visible.filter { thumbnails[$0] == nil }
+        let cached = refreshCached ? visible.filter { thumbnails[$0] != nil } : []
+        let ids = missing + cached
+        guard !ids.isEmpty else { return }
         openGeneration &+= 1
         let myGen = openGeneration
-        let ids = missing.map { $0.id }
-        Task.detached(priority: .userInitiated) { [weak self] in
+        captureTask?.cancel()
+        captureTask = Task.detached(priority: .userInitiated) { [weak self] in
             for id in ids {
+                guard !Task.isCancelled else { return }
                 if let img = Capture.snapshot(of: id) {
-                    await self?.applyMissing(img, for: id, generation: myGen)
+                    await self?.applyCapture(img, for: id, generation: myGen)
                 }
             }
         }
@@ -610,7 +727,8 @@ final class Switcher {
         clampSelection()
         hoveredIndex = nil
         render(animated: true)
-        captureMissingThumbnails()
+        // Missing only: a window may still be animating out of the Dock here.
+        captureThumbnails(refreshCached: false)
     }
 
     // The tile under the selection, whether it was chosen with Tab or hover.
@@ -640,16 +758,76 @@ final class Switcher {
         scheduleRefresh(after: 0.35)
     }
 
+    // Cmd+M toggles: an open window is minimized, a minimized one restored.
     func minimizeSelected() {
         guard isOpen, let target = selectedTarget else { return }
+        if target.isMinimized {
+            restore(target)
+            return
+        }
         print("minimize: [\(target.pid)] \(target.appName) — \(target.title)")
-        guard Windows.minimize(target) else { return }
-        // The window stays in the list — it just drops into the minimized strip
-        // instead of disappearing.
+        // Move the tile into the strip the instant the key is pressed. The AX
+        // round trip can block the main thread for a long time on a busy app
+        // (each call allows a 0.25s messaging timeout), and the flight must not
+        // wait on it — the app minimizes on the windowless thread below.
         moveToMinimized(windowID: target.id)
-        // The genie keeps the window "on screen" for a beat, so re-check after
-        // it settles in case the minimize was ignored.
-        scheduleRefresh(after: 0.6)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let ok = Windows.minimize(target)
+            // The app refused to minimize: put the tile back.
+            guard !ok else { return }
+            await self?.scheduleRefresh(after: 0.2)
+        }
+    }
+
+    private func restore(_ target: WindowInfo) {
+        print("unminimize: [\(target.pid)] \(target.appName) — \(target.title)")
+        // Same as minimize: move the tile at once, and run the AX call off the
+        // main thread.
+        moveToActive(windowID: target.id)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let ok = Windows.unminimize(target)
+            // The app refused to restore: put the tile back.
+            guard ok else {
+                await self?.scheduleRefresh(after: 0.2)
+                return
+            }
+            // A live thumbnail needs the window back on screen, so capture it
+            // once the restore animation has finished.
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            await self?.captureRestoredThumbnail(of: target.id)
+        }
+    }
+
+    // The restored window joins the front of its Space's active row and keeps
+    // the selection, so a second Cmd+M minimizes it again.
+    private func moveToActive(windowID: CGWindowID) {
+        for i in sections.indices {
+            guard let idx = sections[i].minimized.firstIndex(where: { $0.id == windowID }) else { continue }
+            var window = sections[i].minimized.remove(at: idx)
+            window.isMinimized = false
+            window.isOnScreen = sections[i].isCurrent
+            sections[i].active.insert(window, at: 0)
+            if thumbnails[windowID] == nil, let cached = cache.image(for: windowID) {
+                thumbnails[windowID] = cached
+            }
+            break
+        }
+        hoveredIndex = nil
+        browsingMinimized = false
+        if let index = windows.firstIndex(where: { $0.id == windowID }) {
+            selectedIndex = index
+        }
+        render(animated: true, flight: true)
+    }
+
+    // Replace the cached (pre-minimize) thumbnail with a fresh capture.
+    private func captureRestoredThumbnail(of id: CGWindowID) {
+        guard isOpen, windows.contains(where: { $0.id == id && $0.isOnScreen }) else { return }
+        let generation = openGeneration
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let img = Capture.snapshot(of: id) else { return }
+            await self?.applyCapture(img, for: id, generation: generation)
+        }
     }
 
     private func moveToMinimized(windowID: CGWindowID) {
@@ -662,7 +840,7 @@ final class Switcher {
         }
         hoveredIndex = nil
         clampSelection()
-        render(animated: true)
+        render(animated: true, flight: true)
     }
 
     // Drop the matching tiles immediately so the action feels instant; the
@@ -692,18 +870,25 @@ final class Switcher {
         }
     }
 
-    private func applyMissing(_ img: NSImage, for id: CGWindowID, generation: Int) {
-        guard openGeneration == generation, isOpen else { return }
+    private func applyCapture(_ img: NSImage, for id: CGWindowID, generation: Int) {
+        guard openGeneration == generation, isOpen,
+              windows.contains(where: { $0.id == id && !$0.isMinimized })
+        else { return }
         thumbnails[id] = img
         cache.store(img, for: id)
-        render()
+        // Tiles have a fixed size, so there is no need to measure and lay out
+        // the panel again for each image.
+        model.thumbnails[id] = img
     }
 
-    // Minimized windows are shown in their own strip but are not part of the
-    // keyboard cycle — Tab only ever lands on a real (active) window.
+    // The windows the trigger key steps through, per the session's cycle set.
     private var cycleIndices: [Int] {
-        if Settings.shared.minimizedInCycle { return Array(windows.indices) }
-        return windows.indices.filter { !windows[$0].isMinimized }
+        switch cycleSet {
+        case .open:
+            return windows.indices.filter { !windows[$0].isMinimized }
+        case .all:
+            return Array(windows.indices)
+        }
     }
 
     private func initialSelection() -> Int {
@@ -738,7 +923,7 @@ final class Switcher {
         selectedIndex = selectable.last(where: { $0 < selectedIndex }) ?? selectable[0]
     }
 
-    // Fn while the overlay is up: step through the minimized windows only.
+    // Fn while the overlay is up: cycle minimized windows.
     func cycleMinimized(backward: Bool) {
         guard isOpen else { return }
         let order = windows.indices.filter { windows[$0].isMinimized }
@@ -775,6 +960,26 @@ final class Switcher {
         commit()
     }
 
+    // Cmd+1…9 while open: switch straight to the Nth active window of the
+    // current Space. Unlike Tab-cycling this does not wait for Cmd to be
+    // released — the window is raised the moment the digit is pressed.
+    func selectNumber(_ number: Int) {
+        guard isOpen, number >= 1 else { return }
+        let ids = numberedWindowIDs
+        guard ids.indices.contains(number - 1),
+              let index = windows.firstIndex(where: { $0.id == ids[number - 1] })
+        else { return }
+        commit(at: index)
+    }
+
+    // The current Space's first nine active windows, in visual order — the
+    // targets for Cmd+1…9. The minimized strip and the other Spaces of the
+    // overview are deliberately not addressable by number.
+    private var numberedWindowIDs: [CGWindowID] {
+        guard let current = sections.first(where: { $0.isCurrent }) else { return [] }
+        return current.active.prefix(9).map(\.id)
+    }
+
     func hover(over index: Int) {
         guard isOpen, windows.indices.contains(index) else { return }
         // The panel opens centered, often right under the resting cursor;
@@ -806,7 +1011,11 @@ final class Switcher {
         close()
         if let target {
             print("commit: raising [\(target.pid)] \(target.appName) — \(target.title) minimized=\(target.isMinimized)")
-            Windows.raise(target)
+            // Raising a minimized window is several accessibility round trips
+            // (unminimize, then focus). Run them once this event has finished
+            // processing, so the panel's order-out is committed and the overlay
+            // disappears immediately instead of lingering until AX returns.
+            DispatchQueue.main.async { Windows.raise(target) }
         } else {
             print("commit: no target at index \(index) (windows.count=\(list.count))")
         }
@@ -818,6 +1027,7 @@ final class Switcher {
         revealWorkItem = nil
         revealed = false
         openGeneration &+= 1
+        captureTask?.cancel()
         openSpaceIDs = []
         panel.alphaValue = 1
         panel.orderOut(nil)
@@ -839,37 +1049,67 @@ final class Switcher {
         return !current.isDisjoint(with: openSpaceIDs)
     }
 
-    private func render(animated: Bool = false) {
-        let model = overlaySections()
-        let view = OverlayView(
-            sections: model,
-            thumbnails: thumbnails,
-            selectedIndex: selectedIndex,
-            hoveredIndex: hoveredIndex,
-            tile: Settings.shared.tileSize.metrics,
-            maxHeight: overlayMaxHeight(),
-            onSelect: { [weak self] idx in self?.commit(at: idx) },
-            onHover: { [weak self] idx in self?.hover(over: idx) },
-            onHoverEnd: { [weak self] idx in self?.hoverEnded(at: idx) }
-        )
-        let h = hosting ?? {
-            let h = FirstMouseHostingView(rootView: view)
+    private func render(animated: Bool = false, flight: Bool = false) {
+        let modelSections = overlaySections()
+        let metrics = Settings.shared.tileSize.metrics
+        let maxH = overlayMaxHeight()
+
+        // Install the persistent host once. Its `@Namespace` — used for the
+        // minimize flight — lives as long as the panel, which is what lets
+        // matchedGeometryEffect bridge renders.
+        if hosting == nil {
+            let h = FirstMouseHostingView(rootView: OverlayRoot(model: model))
             hosting = h
             panel.contentView = h
-            return h
-        }()
+        }
+
         // A tile leaving the list fades and shrinks instead of popping; the
         // transaction also animates the remaining tiles into their new slots.
-        if animated {
-            withAnimation(.easeInOut(duration: tileRemovalDuration)) {
-                h.rootView = view
-            }
-        } else {
-            h.rootView = view
+        // A minimize flight gets a springy, slightly longer curve so the icon's
+        // path down into the strip reads.
+        func apply() {
+            model.sections = modelSections
+            model.thumbnails = thumbnails
+            model.selectedIndex = selectedIndex
+            model.hoveredIndex = hoveredIndex
+            model.tile = metrics
+            model.maxHeight = maxH
+            model.minimizedIconOpacity = CGFloat(Settings.shared.minimizedIconOpacity)
         }
-        let size = h.fittingSize
-        anchorHeight = anchorHeight(for: model, fullHeight: size.height)
-        resizePanel(to: size, animated: animated)
+        if animated {
+            let animation: Animation = flight
+                ? .interpolatingSpring(stiffness: 210, damping: 24)
+                : .easeInOut(duration: tileRemovalDuration)
+            withAnimation(animation) { apply() }
+        } else {
+            apply()
+        }
+
+        // Measure against a throwaway host so the panel is sized from the new
+        // state right away, rather than waiting on the live host's update pass.
+        let size = measure(sections: modelSections, metrics: metrics, maxHeight: maxH)
+        if let pin = overviewPin(for: modelSections, metrics: metrics, maxHeight: maxH) {
+            anchorHeight = pin.anchorHeight
+            anchorOffset = pin.offset
+        } else {
+            anchorHeight = anchorHeight(for: modelSections, fullHeight: size.height)
+            anchorOffset = 0
+        }
+        resizePanel(to: size, animated: animated, flight: flight)
+    }
+
+    // Lay the overlay out in a throwaway host to read its fitting size.
+    private func measure(
+        sections: [OverlaySection],
+        metrics: TileMetrics,
+        maxHeight: CGFloat
+    ) -> CGSize {
+        let probe = OverlayModel()
+        probe.sections = sections
+        probe.tile = metrics
+        probe.maxHeight = maxHeight
+        probe.selectedIndex = -1
+        return NSHostingView(rootView: OverlayRoot(model: probe)).fittingSize
     }
 
     // The "no minimized windows" height of the overlay. Measured by laying out
@@ -881,32 +1121,48 @@ final class Switcher {
         let hasActive = sections.contains { !$0.active.isEmpty }
         guard hasMinimized, hasActive else { return fullHeight }
 
-        let stripped = sections.map { section in
-            OverlaySection(
-                id: section.id,
-                title: section.title,
-                isCurrent: section.isCurrent,
-                scale: section.scale,
-                maxTilesPerRow: section.maxTilesPerRow,
-                minimizedPerRow: section.minimizedPerRow,
-                active: section.active,
-                minimized: []
-            )
-        }
+        let stripped = sections.map { $0.withoutMinimized(title: $0.title) }
         // Thumbnails and icons never change a tile's frame, so an empty map is
         // enough to measure the layout.
-        let probe = OverlayView(
-            sections: stripped,
-            thumbnails: [:],
-            selectedIndex: -1,
-            hoveredIndex: nil,
-            tile: Settings.shared.tileSize.metrics,
-            maxHeight: overlayMaxHeight(),
-            onSelect: { _ in },
-            onHover: { _ in },
-            onHoverEnd: { _ in }
-        )
-        return NSHostingView(rootView: probe).fittingSize.height
+        let probe = OverlayModel()
+        probe.sections = stripped
+        probe.tile = Settings.shared.tileSize.metrics
+        probe.maxHeight = overlayMaxHeight()
+        probe.selectedIndex = -1
+        return NSHostingView(rootView: OverlayRoot(model: probe)).fittingSize.height
+    }
+
+    // In the overview, place the panel so the current Space's tiles land exactly
+    // where the plain switcher draws them. Returns the plain switcher's anchor
+    // height and how much lower the overview's top edge must sit, or nil when
+    // the current Space has no thumbnails to pin.
+    private func overviewPin(
+        for sections: [OverlaySection],
+        metrics: TileMetrics,
+        maxHeight: CGFloat
+    ) -> (anchorHeight: CGFloat, offset: CGFloat)? {
+        guard mode == .allSpaces,
+              let i = sections.firstIndex(where: { $0.isCurrent }),
+              !sections[i].active.isEmpty
+        else { return nil }
+        let current = sections[i]
+        // The plain switcher shows the same section untitled; its height without
+        // the minimized strip is the anchor it is centered on.
+        let single = measure(
+            sections: [current.withoutMinimized(title: nil)],
+            metrics: metrics,
+            maxHeight: maxHeight
+        ).height
+        // The Spaces above the current one, each followed by the section gap.
+        let above = i == 0 ? 0 : measure(
+            sections: Array(sections[..<i]),
+            metrics: metrics,
+            maxHeight: maxHeight
+        ).height - overlayPadding * 2 + overviewSectionSpacing
+        let header = NSHostingView(
+            rootView: SectionHeader(title: current.title ?? "")
+        ).fittingSize.height
+        return (single, above + overviewSectionPadding + header + tileSpacing)
     }
 
     // Flatten the sections into the display model, assigning each window its
@@ -924,7 +1180,9 @@ final class Switcher {
             }
             let scale: CGFloat = section.isCurrent ? 1 : CGFloat(Settings.shared.otherSpaceScale)
             return OverlaySection(
-                id: section.spaceID.map(String.init) ?? "flat",
+                // The current Space keeps one id in both modes, so toggling the
+                // overview keeps its view instead of replacing it.
+                id: section.isCurrent ? "current" : section.spaceID.map(String.init) ?? "flat",
                 title: section.title,
                 isCurrent: section.isCurrent,
                 scale: scale,
@@ -946,8 +1204,8 @@ final class Switcher {
     // curve so the whole overlay moves as one. Its top stays put at the
     // centered position of `anchorHeight`, so extra (minimized) rows extend the
     // overlay downward rather than shifting the live thumbnails upward.
-    private func resizePanel(to size: CGSize, animated: Bool) {
-        guard animated, panel.isVisible, let screen = openScreen else {
+    private func resizePanel(to size: CGSize, animated: Bool, flight: Bool = false) {
+        guard panel.isVisible, let screen = openScreen else {
             panel.setContentSize(size)
             return
         }
@@ -957,22 +1215,31 @@ final class Switcher {
             width: size.width,
             height: size.height
         )
+        guard animated else {
+            // Lay the new content out before the frame lands, so no pass shows
+            // the old content at the new position.
+            hosting?.layoutSubtreeIfNeeded()
+            panel.setFrame(frame, display: true)
+            return
+        }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = tileRemovalDuration
+            ctx.duration = flight ? minimizeFlightDuration : tileRemovalDuration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             panel.animator().setFrame(frame, display: true)
         }
     }
 
     // Bottom edge for a panel of `size` whose top sits where a vertically
-    // centered, `anchorHeight`-tall overlay's top would. When nothing extra is
-    // shown (anchor == height) this is plain centering. The bottom is clamped
-    // so a very tall minimized strip cannot push the overlay off screen; the
-    // scroll view then handles the overflow.
+    // centered, `anchorHeight`-tall overlay's top would, lowered by
+    // `anchorOffset` in the overview. When nothing extra is shown (anchor ==
+    // height, no offset) this is plain centering. The panel is clamped to the
+    // visible frame so a tall strip or many Spaces cannot push it off screen;
+    // the scroll view then handles the overflow.
     private func anchorOriginY(for size: CGSize, on screen: NSScreen) -> CGFloat {
-        let anchored = screen.frame.midY - size.height + anchorHeight / 2
+        let top = screen.frame.midY + anchorHeight / 2 + anchorOffset
         let minY = screen.visibleFrame.minY + overlayVerticalMargin
-        return max(anchored, minY)
+        let maxY = screen.visibleFrame.maxY - overlayVerticalMargin - size.height
+        return max(min(top - size.height, maxY), minY)
     }
 
     private func currentScreen() -> NSScreen? {
@@ -1005,7 +1272,7 @@ final class Switcher {
     // wrap onto another row.
     private func minimizedTilesPerRow(on screen: NSScreen?) -> Int {
         let available = (screen?.visibleFrame.width ?? 1280) - screenMargin * 2 - overlayPadding * 2
-        return max(1, Int((available + minimizedTileSpacing) / (minimizedTileWidth + minimizedTileSpacing)))
+        return max(1, Int((available + minimizedTileSpacing) / (minimizedTileSize + minimizedTileSpacing)))
     }
 
     // Horizontally centered, vertically anchored by the top per anchorOriginY.
