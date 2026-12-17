@@ -29,6 +29,8 @@ jobs:
         id: release
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          # The default branch is dev; releases come from main.
+          target-branch: main
 
   assets:
     needs: release-please
