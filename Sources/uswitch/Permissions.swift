@@ -166,7 +166,7 @@ private struct PermissionsView: View {
             )
             PermissionRow(
                 title: "Screen Recording",
-                detail: "Shows live window thumbnails.",
+                detail: "Draws the window thumbnails.",
                 symbol: "rectangle.on.rectangle",
                 granted: model.screenRecording,
                 action: Permissions.requestScreenRecording

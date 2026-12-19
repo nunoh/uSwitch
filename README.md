@@ -4,7 +4,7 @@
 
 <h1 align="center">uSwitch</h1>
 
-**Switch windows, not apps.** uSwitch replaces <kbd>Cmd</kbd>+<kbd>Tab</kbd> with a live thumbnail of every open window, so you can see the one you want and go straight to it.
+**Switch windows, not apps.** uSwitch replaces <kbd>Cmd</kbd>+<kbd>Tab</kbd> with a thumbnail of every open window, so you can see the one you want and go straight to it.
 
 Small, native, and open source, for macOS and Linux.
 
@@ -20,12 +20,12 @@ brew install --cask nunoh/tap/uswitch
 
 <table>
   <tr>
+    <td align="center" width="50%"><a href="docs/media/minimize.gif"><img src="docs/media/minimize.gif" width="400" alt="Command M sends the selected thumbnail into the minimized strip, and Fn steps through the strip"></a><br><b>Minimize and cycle</b><br><kbd>Cmd</kbd>+<kbd>M</kbd> minimizes, <kbd>Fn</kbd> cycles minimized windows.</td>
     <td align="center" width="50%"><a href="docs/media/overview.gif"><img src="docs/media/overview.gif" width="400" alt="The switcher opens with the windows of one Space, S adds the other Space, and releasing Command goes to a window there"></a><br><b>See every Space</b><br>Tap <kbd>S</kbd> to add windows from your other Spaces.</td>
-    <td align="center" width="50%"><a href="docs/media/jump.gif"><img src="docs/media/jump.gif" width="400" alt="With the switcher open, Command 3 raises the third window at once, without releasing Command"></a><br><b>Jump by number</b><br>Press <kbd>Cmd</kbd>+<kbd>1</kbd> to <kbd>9</kbd> to go straight to a window.</td>
   </tr>
   <tr>
     <td align="center" width="50%"><a href="docs/media/quit.gif"><img src="docs/media/quit.gif" width="400" alt="Command Q quits Calculator and Command W closes a text window while the switcher stays open"></a><br><b>Quit or close</b><br><kbd>Cmd</kbd>+<kbd>Q</kbd> quits the app, <kbd>Cmd</kbd>+<kbd>W</kbd> closes the window.</td>
-    <td align="center" width="50%"><a href="docs/media/minimize.gif"><img src="docs/media/minimize.gif" width="400" alt="Command M sends the selected thumbnail into the minimized strip, and Fn steps through the strip"></a><br><b>Minimize and cycle</b><br><kbd>Cmd</kbd>+<kbd>M</kbd> minimizes, <kbd>Fn</kbd> cycles minimized windows.</td>
+    <td align="center" width="50%"><a href="docs/media/jump.gif"><img src="docs/media/jump.gif" width="400" alt="With the switcher open, Command 3 raises the third window at once, without releasing Command"></a><br><b>Jump by number</b><br>Press <kbd>Cmd</kbd>+<kbd>1</kbd> to <kbd>9</kbd> to go straight to a window.</td>
   </tr>
 </table>
 
