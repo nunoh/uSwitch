@@ -96,7 +96,7 @@ winid() { # app [title] -> window id, waiting for the window to show up
 }
 
 place() { # app title x y w h -> window id; an empty title takes any window
-  local w; w=$(winid "$1" ${2:+"$2"}); "$bin/win" set "$w" "$3" "$4" "$5" "$6"; echo "$w"
+  local w; w=$(winid "$1" ${2:+"$2"}) || exit 1; "$bin/win" set "$w" "$3" "$4" "$5" "$6"; echo "$w"
 }
 
 # Safari opens a link as a tab in the open window, so "new" moves it to its own.
