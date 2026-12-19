@@ -1,4 +1,4 @@
--- uSwitch: window switcher with live thumbnails, for Omarchy.
+-- uSwitch: window switcher with window thumbnails, for Omarchy.
 --
 -- The switcher itself is the Omarchy shell plugin nuno.uswitch. These binds
 -- reach it through Hyprland global shortcuts (hyprctl globalshortcuts lists

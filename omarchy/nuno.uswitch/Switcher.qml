@@ -8,7 +8,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "SwitcherModel.js" as Model
 
-// uSwitch for Omarchy: a window switcher with a live thumbnail per window.
+// uSwitch for Omarchy: a window switcher with a thumbnail per window.
 //
 // Hyprland drives it through global shortcuts (see omarchy/hypr/uswitch.lua):
 // the hold chord (Super+Tab) opens it and steps, and releasing the hold key

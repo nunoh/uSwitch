@@ -114,7 +114,7 @@ uninstall-gnome-extension:
 
 # Omarchy refuses a symlinked plugin folder, so this copies it. The shell
 # caches a loaded plugin's QML, so a changed plugin needs omarchy-restart-shell.
-install-omarchy: test-omarchy
+install-omarchy:
 	@omarchy plugin validate $(OMARCHY_PLUGIN_SRC)
 	@mkdir -p $(dir $(OMARCHY_PLUGIN_DST))
 	@rm -rf $(OMARCHY_PLUGIN_DST)

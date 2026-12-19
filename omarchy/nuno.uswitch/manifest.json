@@ -4,7 +4,7 @@
   "name": "uSwitch",
   "version": "0.1.0",
   "author": "nuno",
-  "description": "Window switcher with live thumbnails: every window gets its own tile, in most-recently-used order",
+  "description": "Window switcher with window thumbnails: every window gets its own tile, in most-recently-used order",
   "kinds": [
     "overlay"
   ],
