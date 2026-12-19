@@ -4,6 +4,7 @@ import SwiftUI
 // usage: win set ID x y w h | min ID | unmin ID | quit APPNAME | space left|right | curspace
 //            | onscreen ID | idof APPNAME [TITLE] | backdrop
 //            | hide-except APP,APP FILE | unhide FILE | raise ID | spaces
+//            | menu APP MENU ITEM
 // Places and controls the demo windows. Window IDs are CGWindowIDs.
 @_silgen_name("_AXUIElementGetWindow") func _AXUIElementGetWindow(_ e: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
 @_silgen_name("CGSMainConnectionID") func CGSMainConnectionID() -> Int32
@@ -59,6 +60,16 @@ case "raise":
   NSRunningApplication(processIdentifier: pid)?.activate()
   usleep(150_000)
   AXUIElementPerformAction(ax(id), kAXRaiseAction as CFString)
+case "menu":
+  // Picks a menu item through Accessibility, e.g. menu Safari Window "Move Tab to New Window".
+  guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == a[1] }) else { print("no app \(a[1])"); exit(1) }
+  func kids(_ e: AXUIElement) -> [AXUIElement] { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &v); return v as? [AXUIElement] ?? [] }
+  func title(_ e: AXUIElement) -> String { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, kAXTitleAttribute as CFString, &v); return v as? String ?? "" }
+  var bar: CFTypeRef?
+  AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processIdentifier), kAXMenuBarAttribute as CFString, &bar)
+  guard let menu = kids(bar as! AXUIElement).first(where: { title($0) == a[2] }).flatMap({ kids($0).first }),
+        let item = kids(menu).first(where: { title($0) == a[3] }) else { print("no menu item \(a[2]) > \(a[3])"); exit(1) }
+  exit(AXUIElementPerformAction(item, kAXPressAction as CFString) == .success ? 0 : 1)
 case "spaces":
   // Prints the position of the current Space (from 1) and the number of Spaces.
   let d = (CGSCopyManagedDisplaySpaces(CGSMainConnectionID()) as! [[String: Any]])[0]
