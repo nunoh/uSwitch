@@ -52,9 +52,11 @@ brew install --cask nunoh/tap/uswitch
 
 | Platform | Status | Requirements |
 | --- | --- | --- |
-| [macOS](#macos) | Full feature set | macOS 13 or later, Apple Silicon |
-| [GNOME](#gnome) | Core switcher, current workspace only | GNOME Shell 48–50 |
-| [Omarchy](#omarchy) | Most features, all workspaces | Omarchy on Hyprland 0.57 or later |
+| [macOS](#macos) | All features | macOS 13 or later, Apple Silicon |
+| [Omarchy](#omarchy) | All but Settings and automatic updates | Omarchy on Hyprland 0.57 or later |
+| [GNOME](#gnome) | Basic switcher, current workspace only | GNOME Shell 48–50 |
+
+See [docs/PLATFORMS.md](docs/PLATFORMS.md) for each feature on each platform.
 
 The clips above show the macOS app.
 
