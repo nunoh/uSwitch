@@ -46,7 +46,7 @@ brew install --cask nunoh/tap/uswitch
 
 - **Your shortcuts.** Change the keys that open the switcher in Settings.
 - **Opens at once, without flicker.** Thumbnails are already in place, not blank tiles that fill in.
-- **Not only macOS.** Runs on Linux as a GNOME extension, with Hyprland (Omarchy) on the way.
+- **Not only macOS.** Runs on Linux as a GNOME extension, and on Hyprland as an Omarchy plugin.
 
 ## Supported platforms
 
@@ -54,7 +54,7 @@ brew install --cask nunoh/tap/uswitch
 | --- | --- | --- |
 | [macOS](#macos) | Full feature set | macOS 13 or later, Apple Silicon |
 | [GNOME](#gnome) | Core switcher, current workspace only | GNOME Shell 48–50 |
-| Hyprland (Omarchy) | Coming soon | |
+| [Omarchy](#omarchy) | Switcher, minimized windows, all workspaces, close/quit/minimize, jump by number | Omarchy on Hyprland 0.57+ |
 
 The clips above show the macOS app.
 
@@ -101,6 +101,21 @@ Log out and back in after each update, so GNOME Shell loads the new code.
 
 The extension installs for the current user only, so do not use `sudo`.
 
+### Omarchy
+
+Tested on Omarchy with Hyprland 0.57 and Quickshell 0.3.
+
+```sh
+git clone --branch main https://github.com/nunoh/uSwitch.git
+cd uSwitch
+make install-omarchy
+hyprctl reload && omarchy-restart-shell
+```
+
+`make install-omarchy` copies the plugin to `~/.config/omarchy/plugins/nuno.uswitch` and enables it, copies the Hyprland binds to `~/.config/hypr/uswitch.lua`, and adds `require("hypr.uswitch")` to `~/.config/hypr/bindings.lua`. Both are part of your config, so uSwitch starts with every login.
+
+The binds take <kbd>Super</kbd>+<kbd>Tab</kbd>. To hold <kbd>Alt</kbd> instead, set `uswitch_hold = "ALT"` and `uswitch_hold_key = "Alt_L"` before the `require`. After each update, run `make install-omarchy` and `omarchy-restart-shell` again.
+
 ## Shortcuts
 
 ### macOS shortcuts
@@ -126,6 +141,23 @@ You can change the two shortcuts that open the switcher in [Settings](#settings)
 | Release <kbd>Alt</kbd> or <kbd>Super</kbd> · <kbd>Esc</kbd> | Go to the selected window · cancel |
 
 The extension replaces GNOME's switchers and shows the windows of the current workspace.
+
+### Omarchy shortcuts
+
+| Key | Action |
+| --- | --- |
+| <kbd>Super</kbd>+<kbd>Tab</kbd> | Open switcher (current workspace) / cycle forward |
+| <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> | Open switcher / cycle backward |
+| Release <kbd>Super</kbd> | Raise selected window |
+| <kbd>Esc</kbd> | Cancel |
+| Arrow keys (while open) | Move, including onto minimized windows |
+| <kbd>S</kbd> or <kbd>F</kbd> (while open) | Toggle the all-workspaces overview |
+| <kbd>1</kbd>…<kbd>9</kbd> (while open) | Raise the Nth window of the current workspace |
+| <kbd>Super</kbd>+<kbd>W</kbd> (while open) | Close the selected window |
+| <kbd>Super</kbd>+<kbd>Q</kbd> (while open) | Close every window of the selected app |
+| <kbd>Super</kbd>+<kbd>M</kbd> (while open) | Minimize the selected window to the dock, or bring a minimized one back |
+
+While the switcher is open, Hyprland sits in a `uswitch` submap, so Super+W and friends reach the switcher instead of closing the focused window. Minimized windows are the ones Omarchy's dock holds (`Super+M`).
 
 ## Settings
 
@@ -171,6 +203,8 @@ Local builds use a stable self-signed certificate (`scripts/setup-cert.sh`), so 
 - To record the feature clips again, run `make gifs`. It takes over the screen for a few minutes.
 
 To work on the GNOME extension, see [gnome-extension/DEVELOPING.md](gnome-extension/DEVELOPING.md).
+
+To work on the Omarchy plugin, see [omarchy/nuno.uswitch](omarchy/nuno.uswitch): its window-list logic lives in `SwitcherModel.js` and is tested with `make test-omarchy` (needs node). `omarchy-shell nuno.uswitch dump false` prints what the switcher would list without opening it (`true` for all workspaces).
 
 ## License
 

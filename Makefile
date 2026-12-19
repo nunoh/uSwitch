@@ -1,4 +1,4 @@
-.PHONY: gifs dev build-app bundle release dmg install uninstall reset-perms setup-cert cloc clean install-gnome-extension uninstall-gnome-extension
+.PHONY: gifs dev build-app bundle release dmg install uninstall reset-perms setup-cert cloc clean install-gnome-extension uninstall-gnome-extension install-omarchy uninstall-omarchy test-omarchy
 
 DEV_APP      = dist/uswitch.app
 RELEASE_APP  = dist/uSwitch.app
@@ -17,6 +17,11 @@ GNOME_EXT_SRC  = gnome-extension/$(GNOME_EXT_UUID)
 GNOME_EXT_DST  = $(HOME)/.local/share/gnome-shell/extensions/$(GNOME_EXT_UUID)
 GNOME_EXT_OUT  = $(HOME)/.cache/uswitch
 GNOME_EXT_ZIP  = $(GNOME_EXT_OUT)/$(GNOME_EXT_UUID).shell-extension.zip
+OMARCHY_PLUGIN_ID  = nuno.uswitch
+OMARCHY_PLUGIN_SRC = omarchy/$(OMARCHY_PLUGIN_ID)
+OMARCHY_PLUGIN_DST = $(HOME)/.config/omarchy/plugins/$(OMARCHY_PLUGIN_ID)
+OMARCHY_HYPR_DST   = $(HOME)/.config/hypr/uswitch.lua
+OMARCHY_BINDINGS   = $(HOME)/.config/hypr/bindings.lua
 
 dev: setup-cert
 	@swift build -c debug
@@ -106,6 +111,31 @@ uninstall-gnome-extension:
 	@gnome-extensions disable $(GNOME_EXT_UUID) 2>/dev/null || true
 	@rm -rf $(GNOME_EXT_DST)
 	@echo "removed GNOME extension $(GNOME_EXT_UUID)"
+
+# Omarchy refuses a symlinked plugin folder, so this copies it. The shell
+# caches a loaded plugin's QML, so a changed plugin needs omarchy-restart-shell.
+install-omarchy: test-omarchy
+	@omarchy plugin validate $(OMARCHY_PLUGIN_SRC)
+	@mkdir -p $(dir $(OMARCHY_PLUGIN_DST))
+	@rm -rf $(OMARCHY_PLUGIN_DST)
+	@cp -r $(OMARCHY_PLUGIN_SRC) $(OMARCHY_PLUGIN_DST)
+	@cp omarchy/hypr/uswitch.lua $(OMARCHY_HYPR_DST)
+	@omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+	@omarchy plugin enable $(OMARCHY_PLUGIN_ID) >/dev/null
+	@grep -qs 'require("hypr.uswitch")' $(OMARCHY_BINDINGS) \
+		|| printf '\n-- uSwitch window switcher (make install-omarchy).\nrequire("hypr.uswitch")\n' >> $(OMARCHY_BINDINGS)
+	@echo "installed Omarchy plugin $(OMARCHY_PLUGIN_ID) and $(OMARCHY_HYPR_DST), loaded from $(OMARCHY_BINDINGS)"
+	@echo "load the new code with: hyprctl reload && omarchy-restart-shell"
+
+uninstall-omarchy:
+	@omarchy plugin disable $(OMARCHY_PLUGIN_ID) >/dev/null 2>&1 || true
+	@rm -rf $(OMARCHY_PLUGIN_DST)
+	@sed -i '/^-- uSwitch window switcher (make install-omarchy)\.$$/d; /^require("hypr\.uswitch")$$/d' $(OMARCHY_BINDINGS) 2>/dev/null || true
+	@rm -f $(OMARCHY_HYPR_DST)
+	@echo "removed Omarchy plugin $(OMARCHY_PLUGIN_ID) and its Hyprland binds; apply with: hyprctl reload && omarchy-restart-shell"
+
+test-omarchy:
+	@node omarchy/test-model.js
 
 # NOTE: reloading the extension requires a full GNOME Shell restart. On Wayland
 # (Ubuntu's only session here) that means log out and back in — the shell can't
