@@ -46,7 +46,7 @@ brew install --cask nunoh/tap/uswitch
 
 - **Your shortcuts.** Change the keys that open the switcher in Settings.
 - **Opens at once, without flicker.** Thumbnails are already in place, not blank tiles that fill in.
-- **Not only macOS.** Runs on Linux as a GNOME extension, and on Hyprland as an Omarchy plugin.
+- **Not only macOS.** Runs on Hyprland as an Omarchy plugin, and on Linux as a GNOME extension.
 
 ## Supported platforms
 
@@ -88,21 +88,6 @@ On first launch, uSwitch asks for two permissions:
 > xattr -dr com.apple.quarantine /Applications/uSwitch.app
 > ```
 
-### GNOME
-
-Tested on Ubuntu 26.04 with GNOME Shell 50.1 on Wayland.
-
-```sh
-git clone --branch main https://github.com/nunoh/uSwitch.git
-cd uSwitch
-make install-gnome-extension
-gnome-extensions enable uswitch@nh.com
-```
-
-Log out and back in after each update, so GNOME Shell loads the new code.
-
-The extension installs for the current user only, so do not use `sudo`.
-
 ### Omarchy
 
 Tested on Omarchy with Hyprland 0.57 and Quickshell 0.3.
@@ -125,6 +110,21 @@ After each update, run `make install-omarchy` and `omarchy-restart-shell` again.
 > [!TIP]
 > To hold <kbd>Alt</kbd> in place of <kbd>Super</kbd>, set `uswitch_hold = "ALT"` and `uswitch_hold_key = "Alt_L"` before the `require`.
 
+### GNOME
+
+Tested on Ubuntu 26.04 with GNOME Shell 50.1 on Wayland.
+
+```sh
+git clone --branch main https://github.com/nunoh/uSwitch.git
+cd uSwitch
+make install-gnome-extension
+gnome-extensions enable uswitch@nh.com
+```
+
+Log out and back in after each update, so GNOME Shell loads the new code.
+
+The extension installs for the current user only, so do not use `sudo`.
+
 ## Shortcuts
 
 ### macOS shortcuts
@@ -142,15 +142,6 @@ After each update, run `make install-omarchy` and `omarchy-restart-shell` again.
 
 You can change the two shortcuts that open the switcher in [Settings](#settings).
 
-### GNOME shortcuts
-
-| Key | Action |
-| --- | --- |
-| <kbd>Alt</kbd>+<kbd>Tab</kbd> or <kbd>Super</kbd>+<kbd>Tab</kbd> | Open, then cycle forward (add <kbd>Shift</kbd> to go backward) |
-| Release <kbd>Alt</kbd> or <kbd>Super</kbd> · <kbd>Esc</kbd> | Go to the selected window · cancel |
-
-The extension replaces GNOME's switchers and shows the windows of the current workspace.
-
 ### Omarchy shortcuts
 
 | Key | Action |
@@ -165,6 +156,15 @@ The extension replaces GNOME's switchers and shows the windows of the current wo
 Minimized windows are the ones in Omarchy's dock (<kbd>Super</kbd>+<kbd>M</kbd>).
 
 While the switcher is open, these keys reach it, not the focused window.
+
+### GNOME shortcuts
+
+| Key | Action |
+| --- | --- |
+| <kbd>Alt</kbd>+<kbd>Tab</kbd> or <kbd>Super</kbd>+<kbd>Tab</kbd> | Open, then cycle forward (add <kbd>Shift</kbd> to go backward) |
+| Release <kbd>Alt</kbd> or <kbd>Super</kbd> · <kbd>Esc</kbd> | Go to the selected window · cancel |
+
+The extension replaces GNOME's switchers and shows the windows of the current workspace.
 
 ## Settings
 
@@ -209,12 +209,12 @@ Local builds use a stable self-signed certificate (`scripts/setup-cert.sh`), so 
 - After a change to the Settings window, run `scripts/gen-settings-shots.sh` to update the screenshots.
 - To record the feature clips again, run `make gifs`. It takes over the screen for a few minutes.
 
-To work on the GNOME extension, see [gnome-extension/DEVELOPING.md](gnome-extension/DEVELOPING.md).
-
 To work on the Omarchy plugin, see [omarchy/nuno.uswitch](omarchy/nuno.uswitch):
 
 - `make test-omarchy` tests the window list in `SwitcherModel.js` (needs Node).
 - `omarchy-shell nuno.uswitch dump false` prints the windows it would list (`true` for all workspaces).
+
+To work on the GNOME extension, see [gnome-extension/DEVELOPING.md](gnome-extension/DEVELOPING.md).
 
 ## License
 
