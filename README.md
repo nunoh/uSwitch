@@ -4,7 +4,7 @@
 
 <h1 align="center">uSwitch</h1>
 
-**Switch windows, not apps.** uSwitch replaces <kbd>Cmd</kbd>+<kbd>Tab</kbd> with a live thumbnail of every open window, so you can see the one you want and go straight to it.
+**Switch windows, not apps.** uSwitch replaces <kbd>Cmd</kbd>+<kbd>Tab</kbd> with a thumbnail of every open window, so you can see the one you want and go straight to it.
 
 Small, native, and open source, for macOS and Linux.
 
