@@ -1,4 +1,4 @@
-.PHONY: dev build-app bundle release dmg install uninstall reset-perms setup-cert cloc clean install-gnome-extension uninstall-gnome-extension
+.PHONY: gifs dev build-app bundle release dmg install uninstall reset-perms setup-cert cloc clean install-gnome-extension uninstall-gnome-extension
 
 DEV_APP      = dist/uswitch.app
 RELEASE_APP  = dist/uSwitch.app
@@ -87,6 +87,10 @@ reset-perms:
 
 cloc:
 	@cloc Sources/
+
+# Records the README clips with the running uSwitch. Takes over the screen.
+gifs:
+	@scripts/record/record.sh
 
 clean:
 	rm -rf .build dist

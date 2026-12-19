@@ -149,7 +149,7 @@ make dmg      # release build + versioned Apple Silicon zip and dmg
 make install  # release build into /Applications and launches
 ```
 
-Local builds use a stable self-signed certificate (`scripts/setup-cert.sh`), so macOS keeps the permissions between rebuilds. After a change to the Settings window, run `scripts/gen-settings-shots.sh` to update the screenshots above.
+Local builds use a stable self-signed certificate (`scripts/setup-cert.sh`), so macOS keeps the permissions between rebuilds. After a change to the Settings window, run `scripts/gen-settings-shots.sh` to update the screenshots above. `make gifs` records the feature clips again: it takes over the screen for a few minutes (see [scripts/record/record.sh](scripts/record/record.sh)).
 
 See [SPEC.md](SPEC.md) for the intended behavior, and [gnome-extension/DEVELOPING.md](gnome-extension/DEVELOPING.md) to work on the GNOME extension.
 
