@@ -430,6 +430,41 @@ enum Windows {
         return titleRef as? String
     }
 
+    // A point on the window's title bar that a drag can hold: just right of
+    // the traffic-light buttons, a few points below the top edge, where no
+    // control or tab sits. Uses the window's own frame when the buttons are
+    // not exposed.
+    static func titleBarGrabPoint(for window: WindowInfo) -> CGPoint? {
+        guard let axWin = axWindow(for: window), let winFrame = frame(for: axWin) else { return nil }
+        var x = winFrame.minX + 80
+        var ref: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axWin, kAXZoomButtonAttribute as CFString, &ref) == .success,
+           let ref, CFGetTypeID(ref) == AXUIElementGetTypeID(),
+           let button = frame(for: ref as! AXUIElement) {
+            x = button.maxX + 8
+        }
+        return CGPoint(x: x, y: winFrame.minY + 6)
+    }
+
+    // The window's frame as Accessibility reports it (top-left origin).
+    static func axFrame(for window: WindowInfo) -> CGRect? {
+        axWindow(for: window).flatMap { frame(for: $0) }
+    }
+
+    // Put the window back at this frame. Size first, so a window that grows
+    // past the screen edge is not pushed back by the position change.
+    static func setFrame(_ target: CGRect, for window: WindowInfo) {
+        guard let axWin = axWindow(for: window) else { return }
+        var size = target.size
+        var origin = target.origin
+        if let value = AXValueCreate(.cgSize, &size) {
+            AXUIElementSetAttributeValue(axWin, kAXSizeAttribute as CFString, value)
+        }
+        if let value = AXValueCreate(.cgPoint, &origin) {
+            AXUIElementSetAttributeValue(axWin, kAXPositionAttribute as CFString, value)
+        }
+    }
+
     // The AX element for a window, wherever it is. kAXWindowsAttribute only
     // lists the windows on the current Space, so a window on another Space is
     // found by its WindowServer id among the app's raw AX elements instead.

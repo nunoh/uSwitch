@@ -152,6 +152,8 @@ enum Spaces {
         let label: String
         let isCurrent: Bool
         let displayIdentifier: String?
+        // Fullscreen-app Spaces can't take other windows.
+        var isFullscreen: Bool = false
     }
 
     /// The ordered Spaces of the display the overlay opens on, with labels for
@@ -193,7 +195,8 @@ enum Spaces {
                     id: id,
                     label: label,
                     isCurrent: id == currentID,
-                    displayIdentifier: displayID
+                    displayIdentifier: displayID,
+                    isFullscreen: type == 4
                 ))
             }
         }

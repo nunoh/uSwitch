@@ -64,6 +64,7 @@ enum App {
         tap.onCycle   = { backward in MainActor.assumeIsolated { switcher.cycle(backward: backward) } }
         tap.onCycleMinimized = { backward in MainActor.assumeIsolated { switcher.cycleMinimized(backward: backward) } }
         tap.onSelectNumber = { number in MainActor.assumeIsolated { switcher.selectNumber(number) } }
+        tap.onMoveToSpace = { target in MainActor.assumeIsolated { switcher.moveSelected(to: target) } }
         tap.onEscape  = { MainActor.assumeIsolated { switcher.close() } }
         tap.onCommit  = { MainActor.assumeIsolated { switcher.commit() } }
         tap.onQuit    = { MainActor.assumeIsolated { switcher.quitSelected() } }
@@ -110,6 +111,7 @@ enum App {
         print("   Esc — cancel (swallowed, will not reach iTerm)")
         print("   Cmd+Q / Cmd+W / Cmd+M — quit / close / minimize the selected window")
         print("   Cmd+1…9 (while open) — switch to that window")
+        print("   Shift+←/→, Shift+1…9 (while open) — move the window to another Space")
         print("   S / Cmd+F (while open) — toggle the all-Spaces overview")
         print("   Cmd+, (while open) — open Settings")
         print("   Release the modifier — switch to the selected window")

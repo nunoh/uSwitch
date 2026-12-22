@@ -972,6 +972,20 @@ final class Switcher {
         commit(at: index)
     }
 
+    // Shift + ←/→ or Shift + 1…9 while open: carry the selected window to
+    // another Space. The move drags the window, so the switcher closes first
+    // and the person lands on the target Space with it. An impossible move
+    // (no Space there, a minimized window) leaves the switcher open.
+    func moveSelected(to target: SpaceTarget) {
+        guard isOpen else { return }
+        let index = hoveredIndex ?? selectedIndex
+        guard windows.indices.contains(index),
+              let plan = SpaceMover.plan(windows[index], to: target, on: openScreen)
+        else { return }
+        close()
+        SpaceMover.run(plan)
+    }
+
     // The current Space's first nine active windows, in visual order — the
     // targets for Cmd+1…9. The minimized strip and the other Spaces of the
     // overview are deliberately not addressable by number.

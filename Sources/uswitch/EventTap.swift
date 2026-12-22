@@ -9,6 +9,8 @@ private let kVK_S: CGKeyCode = 1
 private let kVK_F: CGKeyCode = 3
 private let kVK_Comma: CGKeyCode = 43
 private let kVK_Function: CGKeyCode = 63
+private let kVK_LeftArrow: CGKeyCode = 123
+private let kVK_RightArrow: CGKeyCode = 124
 
 // Number-row digits, as they appear in Hotkey.keyName. Cmd + one of these jumps
 // straight to that tile while the overlay is open.
@@ -25,6 +27,9 @@ final class EventTap {
     var onCycleMinimized: ((Bool) -> Void)?  // backward = true
     // Cmd + 1…9 while open: select the Nth active tile of the current Space.
     var onSelectNumber: ((Int) -> Void)?
+    // Shift + ←/→ or Shift + 1…9 while open: move the selected window to
+    // another Space.
+    var onMoveToSpace: ((SpaceTarget) -> Void)?
     var onEscape: (() -> Void)?
     var onCommit: (() -> Void)?
     var onQuit: (() -> Void)?
@@ -215,6 +220,24 @@ final class EventTap {
                     onToggleMode?()
                 }
                 return nil
+            }
+            // While the overlay is up, Shift + ←/→ moves the selected window
+            // one Space left or right, and Shift + 1…9 moves it to that Space.
+            // Not in a Shift-only session, where releasing Shift commits.
+            if activeNow, shift, !sessionReleaseOnShift {
+                let target: SpaceTarget? = switch keycode {
+                case kVK_LeftArrow: .relative(-1)
+                case kVK_RightArrow: .relative(1)
+                default: kVK_Digits[keycode].map { .number($0) }
+                }
+                if let target {
+                    if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                        stopMinimizedRepeat()
+                        print("tap: move selected window to Space \(target)")
+                        onMoveToSpace?(target)
+                    }
+                    return nil
+                }
             }
             // While the overlay is up, Cmd+1…9 switches straight to the Nth
             // active window of the current Space, without waiting for Cmd to be
