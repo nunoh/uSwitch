@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/nunoh/uSwitch/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### ✨ Features
+
+* add an Omarchy plugin and rework the README ([ac376f0](https://github.com/nunoh/uSwitch/commit/ac376f08d1c382e5c285fa856a0ea73e8a30765b))
+
 ## [0.6.0](https://github.com/nunoh/uSwitch/compare/v0.5.0...v0.6.0) (2026-12-17)
 
 
