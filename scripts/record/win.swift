@@ -70,6 +70,28 @@ case "menu":
   guard let menu = kids(bar as! AXUIElement).first(where: { title($0) == a[2] }).flatMap({ kids($0).first }),
         let item = kids(menu).first(where: { title($0) == a[3] }) else { print("no menu item \(a[2]) > \(a[3])"); exit(1) }
   exit(AXUIElementPerformAction(item, kAXPressAction as CFString) == .success ? 0 : 1)
+case "find":
+  // Prints the centre "x,y" of the first element in APP's windows whose title,
+  // description or value is TEXT, e.g. find uswitch Appearance.
+  guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == a[1] }) else { print("no app \(a[1])"); exit(1) }
+  func attr(_ e: AXUIElement, _ k: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, k as CFString, &v); return v }
+  func search(_ e: AXUIElement, _ depth: Int) -> AXUIElement? {
+    for k in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute] where (attr(e, k) as? String) == a[2] { return e }
+    guard depth < 40 else { return nil }
+    for c in attr(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let f = search(c, depth + 1) { return f } }
+    return nil
+  }
+  guard let hit = search(AXUIElementCreateApplication(app.processIdentifier), 0) else { print("no element \(a[2])"); exit(1) }
+  var pos = CGPoint.zero, size = CGSize.zero
+  AXValueGetValue(attr(hit, kAXPositionAttribute) as! AXValue, .cgPoint, &pos)
+  AXValueGetValue(attr(hit, kAXSizeAttribute) as! AXValue, .cgSize, &size)
+  print("\(Int(pos.x + size.width / 2)),\(Int(pos.y + size.height / 2))")
+case "close":
+  // Presses the close button of a window.
+  var b: CFTypeRef?
+  AXUIElementCopyAttributeValue(ax(CGWindowID(a[1])!), kAXCloseButtonAttribute as CFString, &b)
+  guard let button = b else { print("no close button"); exit(1) }
+  exit(AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success ? 0 : 1)
 case "spaces":
   // Prints the position of the current Space (from 1) and the number of Spaces.
   let d = (CGSCopyManagedDisplaySpaces(CGSMainConnectionID()) as! [[String: Any]])[0]

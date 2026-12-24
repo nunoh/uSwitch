@@ -39,8 +39,8 @@ brew install --cask nunoh/tap/uswitch
     <td align="center" width="50%"><a href="docs/media/jump.gif"><img src="docs/media/jump.gif" width="400" alt="With the switcher open, Command 3 raises the third window at once, without releasing Command"></a><br><b>Jump by number</b><br>Press <kbd>Cmd</kbd>+<kbd>1</kbd> to <kbd>9</kbd> to go straight to a window.</td>
   </tr>
   <tr>
-    <td align="center" width="50%"><a href="docs/media/appearance.png"><img src="docs/media/appearance.png" width="400" alt="Placeholder for the Appearance settings clip"></a><br><b>Make it yours</b><br>Shortcuts, sizes and more, with a live preview.</td>
-    <td align="center" width="50%"><a href="docs/media/spaces.png"><img src="docs/media/spaces.png" width="400" alt="Placeholder for the all-Spaces overview clip"></a><br><b>Spaces at a glance</b><br><kbd>Option</kbd>+<kbd>Tab</kbd> shows every Space, grouped and labelled.</td>
+    <td align="center" width="50%"><a href="docs/media/appearance.gif"><img src="docs/media/appearance.gif" width="400" alt="Command comma opens Settings from the switcher, and each thumbnail size shows at once in the live preview"></a><br><b>Make it yours</b><br>Shortcuts, sizes and more, with a live preview.</td>
+    <td align="center" width="50%"><a href="docs/media/spaces.gif"><img src="docs/media/spaces.gif" width="400" alt="Option Tab opens the windows of every Space, grouped under a label for each Space"></a><br><b>Spaces at a glance</b><br><kbd>Option</kbd>+<kbd>Tab</kbd> shows every Space, grouped and labelled.</td>
   </tr>
 </table>
 

@@ -1,6 +1,6 @@
 import AppKit
 // usage: drive step step ...
-//   keys:   cmd+ cmd- opt+ opt- tab s m q w 1-4 fn esc home
+//   keys:   cmd+ cmd- opt+ opt- tab s m q w comma 1-4 fn esc home
 //   checks: front:APP order:APP,APP gone:APP check
 //   other:  wait:SECONDS park click:X,Y
 // Modifiers are always released at the end. Letter keys need an open overlay.
@@ -35,7 +35,7 @@ func tap(_ code: CGKeyCode) { post(code, true); usleep(50_000); post(code, false
 func cancel() { if overlayOpen() { tap(53) } }
 for step in CommandLine.arguments.dropFirst() {
   if step.hasPrefix("wait:") { usleep(UInt32(Double(step.dropFirst(5))! * 1e6)); continue }
-  if ["s", "m", "fn", "q", "w", "1", "2", "3", "4", "esc"].contains(step), !overlayOpen() {
+  if ["s", "m", "fn", "q", "w", "comma", "1", "2", "3", "4", "esc"].contains(step), !overlayOpen() {
     log("ABORT overlay not open before \(step)"); releaseAll(); exit(2)
   }
   // Exact front-to-back order of the open windows, so Q and W hit the right one.
@@ -71,6 +71,15 @@ for step in CommandLine.arguments.dropFirst() {
   if step.hasPrefix("click:") {
     let xy = step.dropFirst(6).split(separator: ",").map { Double($0)! }
     let p = CGPoint(x: xy[0], y: xy[1])
+    // Glide there, so the viewer can follow the pointer.
+    let from = CGEvent(source: nil)?.location ?? p
+    for i in 1...20 {
+      let t = Double(i) / 20, e = t * t * (3 - 2 * t)
+      let q = CGPoint(x: from.x + (p.x - from.x) * e, y: from.y + (p.y - from.y) * e)
+      CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: q, mouseButton: .left)!.post(tap: .cghidEventTap)
+      usleep(18_000)
+    }
+    log("click")
     for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
       CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
       usleep(60_000)
@@ -95,6 +104,7 @@ for step in CommandLine.arguments.dropFirst() {
   case "3": tap(20)
   case "4": tap(21)
   case "esc": tap(53)
+  case "comma": tap(43)
   case "fn": modifier(63, .maskSecondaryFn, true); usleep(60_000); modifier(63, .maskSecondaryFn, false)
   case "check": log("overlay open = \(overlayOpen())")
   default: log("unknown \(step)"); releaseAll(); exit(1)

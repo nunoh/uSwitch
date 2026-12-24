@@ -16,15 +16,18 @@ clips_dir, pill, out_dir, *clips = sys.argv[1:]
 LATENCY = 0.17
 # Seconds of video to keep before the first key, and after the last.
 LEAD = 0.5
-TAIL = {"switch": 1.4, "minimize": 0.7, "overview": 1.8, "quit": 1.2, "jump": 1.2}
+TAIL = {"switch": 1.4, "minimize": 0.7, "overview": 1.8, "quit": 1.2, "jump": 1.2, "spaces": 1.6, "appearance": 1.6}
 KEYS = {
     "switch": "⌘ ⇥",
     "overview": "⌘ ⇥ S",
     "minimize": "⌘ ⇥ M fn esc",
     "quit": "⌘ ⇥ W Q",
     "jump": "⌘ ⇥ 3",
+    "spaces": "⌥ ⇥",
+    "appearance": "⌘ ⇥ ,",
 }
-GLYPH = {"tab": "⇥", "esc": "esc", "fn": "fn"}
+GLYPH = {"tab": "⇥", "esc": "esc", "fn": "fn", "comma": ","}
+HELD = {"cmd+": "⌘", "opt+": "⌥"}
 # The part of the 2880x1800 screen to keep: below the menu bar, above the Dock.
 CROP = "2400:1500:240:62"
 
@@ -43,16 +46,21 @@ def compose(clip):
 
     # Spans of time, each with the keys that are down.
     spans = [(0, events[0][0], [])]
+    held = []
     for i, (t, k) in enumerate(events):
         nxt = events[i + 1][0] if i + 1 < len(events) else end + 1
-        if k == "cmd+":
-            spans.append((t, nxt, ["⌘"]))
-        elif k == "cmd-":
-            spans.append((t, nxt, []))
+        if k in HELD:
+            held = [HELD[k]]
+            spans.append((t, nxt, held))
+        elif k in ("cmd-", "opt-"):
+            held = []
+            spans.append((t, nxt, held))
+        elif k == "click":  # the pointer shows the click; the keys stay as they are
+            spans.append((t, nxt, held))
         else:  # a tapped key stays lit for a moment, so the eye can catch it
             stop = min(t + 0.35, nxt - 0.1)
-            spans.append((t, stop, ["⌘", GLYPH.get(k, k.upper())]))
-            spans.append((stop, nxt, ["⌘"]))
+            spans.append((t, stop, held + [GLYPH.get(k, k.upper())]))
+            spans.append((stop, nxt, held))
 
     args = ["ffmpeg", "-v", "error", "-y", "-i", f"{clips_dir}/{clip}.mov"]
     graph = f"[0:v]fps=25,trim={begin:.3f}:{begin + end:.3f},setpts=PTS-STARTPTS,crop={CROP}[v0];"

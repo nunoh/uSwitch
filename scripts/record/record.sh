@@ -22,9 +22,9 @@ here=$PWD/scripts/record
 work=${RECORD_WORK:-$(mktemp -d -t uswitch-record)}
 bin=$work/bin scene=$work/scene clips=$work/clips
 mkdir -p "$bin" "$scene" "$clips"
-all=(switch minimize overview jump quit)
+all=(switch minimize overview jump spaces appearance quit)
 wanted=("${@:-${all[@]}}")
-apps=Safari,Weather,Calculator,TextEdit,Clock,Preview,Maps
+apps=Safari,Weather,Calculator,TextEdit,Clock,Preview,Maps,uSwitch
 scene_apps=(Safari Weather Calculator TextEdit Clock Preview Maps)
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
@@ -188,6 +188,31 @@ for clip in "${wanted[@]}"; do
     overview)
       rec overview 12 cmd+ wait:0.35 tab wait:1.1 s wait:1.3 tab wait:0.6 tab wait:0.6 tab wait:1.0 cmd- wait:1.6
       "$bin/win" space right; sleep 1.5
+      ;;
+    spaces)
+      rec spaces 10 opt+ wait:0.35 tab wait:0.9 tab wait:0.9 tab wait:1.1 opt- wait:1.4
+      "$bin/win" space right; sleep 1.5
+      ;;
+    appearance)
+      # Opens Settings from the switcher, then tries the thumbnail sizes in the
+      # live preview and ends on the size it started with.
+      open_settings() { "$bin/drive" park cmd+ wait:0.35 tab wait:0.6 comma wait:0.4 cmd- wait:1.2 >/dev/null; winid uSwitch "uSwitch Settings"; }
+      at() { "$bin/win" find uSwitch "$1" || die "no $1 in Settings"; }
+      size=$(defaults read com.nh.uswitch tileSize 2>/dev/null || echo medium)
+      size="$(tr '[:lower:]' '[:upper:]' <<<"${size:0:1}")${size:1}"
+      sw=$(open_settings) || exit 1
+      # Each size moves the buttons below the preview, so this walks the same
+      # clicks the clip makes and measures each button just before its click.
+      tab_xy=$(at Appearance); "$bin/drive" click:"$tab_xy" wait:1 >/dev/null
+      large=$(at Large); "$bin/drive" click:"$large" wait:1 >/dev/null
+      small=$(at Small); "$bin/drive" click:"$small" wait:1 >/dev/null
+      start=$(at "$size"); "$bin/drive" click:"$start" wait:1 >/dev/null
+      "$bin/drive" click:"$(at General)" wait:0.5 >/dev/null
+      "$bin/win" close "$sw"; sleep 1
+      home
+      rec appearance 14 cmd+ wait:0.35 tab wait:0.8 comma wait:0.4 cmd- wait:1.2 click:"$tab_xy" wait:1.2 \
+        click:"$large" wait:1.4 click:"$small" wait:1.4 click:"$start" wait:1.2
+      "$bin/win" close "$(winid uSwitch "uSwitch Settings")"; sleep 1
       ;;
     quit)
       # Closes the Wikipedia window (Safari keeps GitHub), then quits Calculator.
