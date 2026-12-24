@@ -21,7 +21,7 @@ KEYS = {
     "switch": "⌘ ⇥",
     "overview": "⌘ ⇥ S",
     "minimize": "⌘ ⇥ M fn esc",
-    "quit": "⌘ ⇥ Q W",
+    "quit": "⌘ ⇥ W Q",
     "jump": "⌘ ⇥ 3",
 }
 GLYPH = {"tab": "⇥", "esc": "esc", "fn": "fn"}

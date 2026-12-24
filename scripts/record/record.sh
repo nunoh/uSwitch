@@ -7,8 +7,8 @@
 # the current one on the right, and Accessibility and Screen Recording
 # permission for the terminal. Turn on Do Not Disturb first.
 #
-# It hides your other apps, opens a demo scene (Safari, Calculator, Clock,
-# Preview and Maps), records each clip, and puts everything back.
+# It hides your other apps, opens a demo scene (Safari, Weather, Calculator,
+# TextEdit, Clock, Preview and Maps), records each clip, and puts everything back.
 #
 #   scripts/record/record.sh            # all clips
 #   scripts/record/record.sh jump quit  # only these clips (quit goes last)
@@ -24,8 +24,8 @@ bin=$work/bin scene=$work/scene clips=$work/clips
 mkdir -p "$bin" "$scene" "$clips"
 all=(switch minimize overview jump quit)
 wanted=("${@:-${all[@]}}")
-apps=Safari,Calculator,Clock,Preview,Maps
-scene_apps=(Safari Calculator Clock Preview Maps)
+apps=Safari,Weather,Calculator,TextEdit,Clock,Preview,Maps
+scene_apps=(Safari Weather Calculator TextEdit Clock Preview Maps)
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
@@ -64,7 +64,6 @@ restore() {
   sleep 2
   [ "$uswitch_was_running" = yes ] || pkill -x uswitch
   [ -n "${backdrop:-}" ] && kill "$backdrop"
-  [ -n "${server:-}" ] && kill "$server"
   "$bin/win" unhide "$work/hidden.txt"
   [ -n "${awake:-}" ] && kill "$awake"
 }
@@ -74,26 +73,19 @@ trap restore EXIT
 caffeinate -dis & awake=$!
 
 # --- The scene ----------------------------------------------------------------
-# Space A (the current one): three Safari windows and Calculator, plus a
-# minimized Safari window and Clock for the strip under the thumbnails.
+# Space A (the current one): two Safari windows, Weather and Calculator, plus a
+# minimized TextEdit note and Clock for the strip under the thumbnails.
+# Weather opens on your current location.
 # Space B (on the left): Maps and a photo in Preview.
 # No app has windows on both Spaces, or the overview leaves out its windows on
 # the other Space.
 
-# Free photos from Wikimedia Commons. Each one fills a Safari window, in a
-# local page that gives the window a short title. Safari will not open files
-# from a script, so a local server serves the pages.
-port=8765
-python3 -m http.server -d "$scene" -b 127.0.0.1 "$port" >/dev/null 2>&1 & server=$!
-photo() { # name title commons-file -> page URL
-  printf '<!doctype html><title>%s</title><style>html,body{margin:0;height:100%%;background:#111}img{width:100%%;height:100%%;object-fit:cover;display:block}</style><img src="https://commons.wikimedia.org/wiki/Special:FilePath/%s?width=1600">\n' \
-    "$2" "$3" >"$scene/$1.html"
-  echo "http://127.0.0.1:$port/$1.html"
-}
-mountain_url=$(photo mountain "The Alps" Fronalpstock_big.jpg)
-food_url=$(photo food "Beetroots" Beetroots_in_a_basket.jpg)
-talismans_url=$(photo talismans "Kukuri-zaru, Kyoto" Multi-coloured_kukuri-zaru_talismans_at_Kongoji_Yasaka_K%C5%8Dshin-d%C5%8D_temple%2C_Kyoto%2C_Japan.jpg)
-kyoto_url=$(photo kyoto "Kinkaku-ji, Kyoto" Water_reflection_of_Kinkaku-ji_Temple_a_sunny_day%2C_Kyoto%2C_Japan.jpg)
+cat >"$scene/note.html" <<'NOTE'
+<h2>Weekend plans</h2>
+<ul><li>Pick up the bike from the shop</li><li>Book a table for Saturday dinner</li>
+<li>Groceries: coffee, oranges, bread, eggs</li><li>Call the plumber about the kitchen tap</li></ul>
+NOTE
+textutil -convert rtf -output "$scene/Weekend plans.rtf" "$scene/note.html"
 
 say "Setting up the scene"
 rm -f "$work/hidden.txt"
@@ -138,23 +130,26 @@ open -a Preview "$scene/Sunflower.jpg"
 photo=$(place Preview Sunflower 600 230 708 470)
 "$bin/win" space right; sleep 1.5
 
-mountain=$(open_page tab "$mountain_url" "The Alps" 300 70 900 560)
-food=$(open_page new "$food_url" Beetroots 140 120 600 480)
-kyoto=$(open_page new "$kyoto_url" Kinkaku-ji 400 150 700 480)
-talismans=$(open_page new "$talismans_url" Kukuri-zaru 800 110 520 390)
+github=$(open_page tab https://github.com/nunoh/uSwitch nunoh/uSwitch 300 70 900 600)
+wiki=$(open_page new https://en.wikipedia.org/wiki/Coffee Coffee 140 120 640 500)
+open -a Weather
+weather=$(place Weather "" 840 100 440 560)
 calc=$(open_calculator)
+open -a TextEdit "$scene/Weekend plans.rtf"
+note=$(place TextEdit "Weekend plans" 420 180 560 420)
 open -a Clock
 clock=$(place Clock "" 420 180 560 420)
-"$bin/win" min "$kyoto" >/dev/null; "$bin/win" min "$clock" >/dev/null
-sleep 6 # let Safari finish loading the pictures
+"$bin/win" min "$note" >/dev/null; "$bin/win" min "$clock" >/dev/null
+sleep 6 # let Safari finish loading the pages
 
 order() { # raises the windows in turn, so the last one ends up in front
   for w in "$@"; do "$bin/win" raise "$w"; sleep 0.3; done
   sleep 0.7
 }
-# Front to back: the mountain, the talismans, the beetroots, Calculator.
+# Front to back: GitHub, Wikipedia, Weather, Calculator. Raising one Safari
+# window brings the other one forward too, so they stay together.
 # Some apps, like a terminal that prints output, show themselves again.
-home() { hide_others; order "$calc" "$food" "$talismans" "$mountain"; }
+home() { hide_others; order "$calc" "$weather" "$wiki" "$github"; }
 
 # Warm up: uSwitch caches a thumbnail of each window the first time it opens.
 home
@@ -181,23 +176,22 @@ rec() { # clip seconds drive-steps...
 for clip in "${wanted[@]}"; do
   say "Recording $clip"
   home
-  "$bin/drive" order:Safari,Safari,Safari,Calculator | grep order || die "wrong window order before $clip"
+  "$bin/drive" order:Safari,Safari,Weather,Calculator | grep order || die "wrong window order before $clip"
   case $clip in
     switch)
-      rec switch 7 cmd+ wait:0.35 tab wait:0.9 tab wait:1.0 cmd- wait:0.8 front:Safari
+      rec switch 7 cmd+ wait:0.35 tab wait:0.9 tab wait:1.0 cmd- wait:0.8 front:Weather
       ;;
     minimize)
       rec minimize 12 cmd+ wait:0.35 tab wait:1.0 m wait:1.3 fn wait:0.7 fn wait:0.7 fn wait:0.9 esc wait:0.3 cmd- wait:0.5 front:Safari
-      "$bin/win" unmin "$talismans" >/dev/null; sleep 1
+      "$bin/win" unmin "$wiki" >/dev/null; sleep 1
       ;;
     overview)
       rec overview 12 cmd+ wait:0.35 tab wait:1.1 s wait:1.3 tab wait:0.6 tab wait:0.6 tab wait:1.0 cmd- wait:1.6
       "$bin/win" space right; sleep 1.5
       ;;
     quit)
-      # Calculator is the last tile. Quitting it selects the beetroots window,
-      # which then closes: Safari keeps its other windows.
-      rec quit 11 cmd+ wait:0.35 tab wait:0.6 tab wait:0.6 tab wait:1.2 q wait:1.4 w wait:1.4 cmd- wait:0.8 gone:Calculator
+      # Closes the Wikipedia window (Safari keeps GitHub), then quits Calculator.
+      rec quit 11 cmd+ wait:0.35 tab wait:1.1 w wait:1.3 tab wait:1.0 q wait:1.4 cmd- wait:0.8 gone:Calculator
       ;;
     jump)
       rec jump 9 cmd+ wait:0.35 tab wait:1.1 3 wait:1.0 cmd- wait:0.7 cmd+ wait:0.35 tab wait:1.0 3 wait:1.0 cmd- wait:0.8

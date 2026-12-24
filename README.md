@@ -35,7 +35,7 @@ brew install --cask nunoh/tap/uswitch
     <td align="center" width="50%"><a href="docs/media/overview.gif"><img src="docs/media/overview.gif" width="400" alt="The switcher opens with the windows of one Space, S adds the other Space, and releasing Command goes to a window there"></a><br><b>One Space, or all of them</b><br>Tap <kbd>S</kbd> to show or hide your other Spaces.</td>
   </tr>
   <tr>
-    <td align="center" width="50%"><a href="docs/media/quit.gif"><img src="docs/media/quit.gif" width="400" alt="Command Q quits Calculator and Command W closes the Beetroots window while the switcher stays open"></a><br><b>Close or quit from the switcher</b><br><kbd>Cmd</kbd>+<kbd>W</kbd> closes the window, <kbd>Cmd</kbd>+<kbd>Q</kbd> quits the app.</td>
+    <td align="center" width="50%"><a href="docs/media/quit.gif"><img src="docs/media/quit.gif" width="400" alt="Command W closes the Wikipedia window and Command Q quits Calculator while the switcher stays open"></a><br><b>Close or quit from the switcher</b><br><kbd>Cmd</kbd>+<kbd>W</kbd> closes the window, <kbd>Cmd</kbd>+<kbd>Q</kbd> quits the app.</td>
     <td align="center" width="50%"><a href="docs/media/jump.gif"><img src="docs/media/jump.gif" width="400" alt="With the switcher open, Command 3 raises the third window at once, without releasing Command"></a><br><b>Jump by number</b><br>Press <kbd>Cmd</kbd>+<kbd>1</kbd> to <kbd>9</kbd> to go straight to a window.</td>
   </tr>
   <tr>
