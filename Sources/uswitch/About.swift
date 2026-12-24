@@ -93,7 +93,7 @@ private struct AboutPane: View {
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
-            Text("Cmd+Tab replacement for macOS with live window thumbnails.")
+            Text("Cmd+Tab replacement for macOS with window thumbnails.")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
