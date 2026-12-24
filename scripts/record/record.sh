@@ -7,29 +7,32 @@
 # the current one on the right, and Accessibility and Screen Recording
 # permission for the terminal. Turn on Do Not Disturb first.
 #
-# It hides your other apps, opens a demo scene (Safari, Weather, Calculator,
-# Clock, Preview and Maps), records each clip, and puts everything back.
+# It hides your other apps, opens a demo scene (Safari, Calculator, Clock,
+# Preview and Maps), records each clip, and puts everything back.
 #
 #   scripts/record/record.sh            # all clips
-#   scripts/record/record.sh jump quit  # only these clips
+#   scripts/record/record.sh jump quit  # only these clips (quit goes last)
 #   scripts/record/record.sh scene      # set up the scene and leave it
 #
-# Before the first run, open Maps and Weather once by hand: their first launch
-# asks for your location. In Weather, add Kyoto and leave it selected, so the
-# clips never show your own city.
+# Before the first run, open Maps once by hand: its first launch asks for your
+# location.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 here=$PWD/scripts/record
 work=${RECORD_WORK:-$(mktemp -d -t uswitch-record)}
 bin=$work/bin scene=$work/scene clips=$work/clips
 mkdir -p "$bin" "$scene" "$clips"
-all=(switch minimize overview quit jump)
+all=(switch minimize overview jump quit)
 wanted=("${@:-${all[@]}}")
-apps=Safari,Weather,Calculator,Clock,Preview,Maps
-scene_apps=(Safari Weather Calculator Clock Preview Maps)
+apps=Safari,Calculator,Clock,Preview,Maps
+scene_apps=(Safari Calculator Clock Preview Maps)
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
+
+for i in "${!wanted[@]}"; do # quit changes the scene, so nothing can follow it
+  [ "${wanted[$i]}" = quit ] && [ "$i" -ne $((${#wanted[@]} - 1)) ] && die "quit must be the last clip"
+done
 
 say "Building the tools in $work"
 for t in drive win check pill art; do
@@ -61,6 +64,7 @@ restore() {
   sleep 2
   [ "$uswitch_was_running" = yes ] || pkill -x uswitch
   [ -n "${backdrop:-}" ] && kill "$backdrop"
+  [ -n "${server:-}" ] && kill "$server"
   "$bin/win" unhide "$work/hidden.txt"
   [ -n "${awake:-}" ] && kill "$awake"
 }
@@ -70,13 +74,26 @@ trap restore EXIT
 caffeinate -dis & awake=$!
 
 # --- The scene ----------------------------------------------------------------
-# Space A (the current one): two Safari windows, Weather and Calculator, plus a
+# Space A (the current one): three Safari windows and Calculator, plus a
 # minimized Safari window and Clock for the strip under the thumbnails.
 # Space B (on the left): Maps and a photo in Preview.
 # No app has windows on both Spaces, or the overview leaves out its windows on
 # the other Space.
 
-commons=https://commons.wikimedia.org/wiki
+# Free photos from Wikimedia Commons. Each one fills a Safari window, in a
+# local page that gives the window a short title. Safari will not open files
+# from a script, so a local server serves the pages.
+port=8765
+python3 -m http.server -d "$scene" -b 127.0.0.1 "$port" >/dev/null 2>&1 & server=$!
+photo() { # name title commons-file -> page URL
+  printf '<!doctype html><title>%s</title><style>html,body{margin:0;height:100%%;background:#111}img{width:100%%;height:100%%;object-fit:cover;display:block}</style><img src="https://commons.wikimedia.org/wiki/Special:FilePath/%s?width=1600">\n' \
+    "$2" "$3" >"$scene/$1.html"
+  echo "http://127.0.0.1:$port/$1.html"
+}
+mountain_url=$(photo mountain "The Alps" Fronalpstock_big.jpg)
+food_url=$(photo food "Beetroots" Beetroots_in_a_basket.jpg)
+talismans_url=$(photo talismans "Kukuri-zaru, Kyoto" Multi-coloured_kukuri-zaru_talismans_at_Kongoji_Yasaka_K%C5%8Dshin-d%C5%8D_temple%2C_Kyoto%2C_Japan.jpg)
+kyoto_url=$(photo kyoto "Kinkaku-ji, Kyoto" Water_reflection_of_Kinkaku-ji_Temple_a_sunny_day%2C_Kyoto%2C_Japan.jpg)
 
 say "Setting up the scene"
 rm -f "$work/hidden.txt"
@@ -99,11 +116,12 @@ place() { # app title x y w h -> window id; an empty title takes any window
   local w; w=$(winid "$1" ${2:+"$2"}) || exit 1; "$bin/win" set "$w" "$3" "$4" "$5" "$6"; echo "$w"
 }
 
-# Safari opens a link as a tab in the open window, so "new" moves it to its own.
-open_page() { # tab|new path title x y w h
-  open -a Safari "$commons/$2"
+# "new" opens the page in a window of its own; "tab" lets Safari choose.
+open_page() { # tab|new url title x y w h
   if [ "$1" = new ]; then
-    sleep 2; "$bin/win" menu Safari Window "Move Tab to New Window" || die "could not move the Safari tab"
+    osascript -e "tell application \"Safari\" to make new document with properties {URL:\"$2\"}" >/dev/null
+  else
+    open -a Safari "$2"
   fi
   place Safari "$3" "$4" "$5" "$6" "$7"
 }
@@ -120,11 +138,10 @@ open -a Preview "$scene/Sunflower.jpg"
 photo=$(place Preview Sunflower 600 230 708 470)
 "$bin/win" space right; sleep 1.5
 
-mountain=$(open_page tab File:Fronalpstock_big.jpg Fronalpstock 300 70 900 600)
-food=$(open_page new Category:Featured_pictures_of_food "of food" 140 120 600 480)
-kyoto=$(open_page new Category:Featured_pictures_of_Kyoto "of Kyoto" 400 150 700 480)
-open -a Weather
-weather=$(place Weather "" 860 100 400 560)
+mountain=$(open_page tab "$mountain_url" "The Alps" 300 70 900 560)
+food=$(open_page new "$food_url" Beetroots 140 120 600 480)
+kyoto=$(open_page new "$kyoto_url" Kinkaku-ji 400 150 700 480)
+talismans=$(open_page new "$talismans_url" Kukuri-zaru 800 110 520 390)
 calc=$(open_calculator)
 open -a Clock
 clock=$(place Clock "" 420 180 560 420)
@@ -135,9 +152,9 @@ order() { # raises the windows in turn, so the last one ends up in front
   for w in "$@"; do "$bin/win" raise "$w"; sleep 0.3; done
   sleep 0.7
 }
-# Front to back: the mountain, Weather, the food pictures, Calculator.
+# Front to back: the mountain, the talismans, the beetroots, Calculator.
 # Some apps, like a terminal that prints output, show themselves again.
-home() { hide_others; order "$calc" "$food" "$weather" "$mountain"; }
+home() { hide_others; order "$calc" "$food" "$talismans" "$mountain"; }
 
 # Warm up: uSwitch caches a thumbnail of each window the first time it opens.
 home
@@ -164,26 +181,23 @@ rec() { # clip seconds drive-steps...
 for clip in "${wanted[@]}"; do
   say "Recording $clip"
   home
-  "$bin/drive" order:Safari,Weather,Safari,Calculator | grep order || die "wrong window order before $clip"
+  "$bin/drive" order:Safari,Safari,Safari,Calculator | grep order || die "wrong window order before $clip"
   case $clip in
     switch)
       rec switch 7 cmd+ wait:0.35 tab wait:0.9 tab wait:1.0 cmd- wait:0.8 front:Safari
       ;;
     minimize)
       rec minimize 12 cmd+ wait:0.35 tab wait:1.0 m wait:1.3 fn wait:0.7 fn wait:0.7 fn wait:0.9 esc wait:0.3 cmd- wait:0.5 front:Safari
-      "$bin/win" unmin "$weather" >/dev/null; sleep 1
+      "$bin/win" unmin "$talismans" >/dev/null; sleep 1
       ;;
     overview)
       rec overview 12 cmd+ wait:0.35 tab wait:1.1 s wait:1.3 tab wait:0.6 tab wait:0.6 tab wait:1.0 cmd- wait:1.6
       "$bin/win" space right; sleep 1.5
       ;;
     quit)
-      # Quits Calculator, then closes the food window: Safari keeps the others.
-      hide_others; order "$weather" "$food" "$calc" "$mountain"
-      "$bin/drive" order:Safari,Calculator,Safari,Weather | grep order || die "wrong window order before quit"
-      rec quit 10 cmd+ wait:0.35 tab wait:1.2 q wait:1.4 w wait:1.4 cmd- wait:0.8 gone:Calculator
-      calc=$(open_calculator)
-      food=$(open_page new Category:Featured_pictures_of_food "of food" 140 120 600 480)
+      # Calculator is the last tile. Quitting it selects the beetroots window,
+      # which then closes: Safari keeps its other windows.
+      rec quit 11 cmd+ wait:0.35 tab wait:0.6 tab wait:0.6 tab wait:1.2 q wait:1.4 w wait:1.4 cmd- wait:0.8 gone:Calculator
       ;;
     jump)
       rec jump 9 cmd+ wait:0.35 tab wait:1.1 3 wait:1.0 cmd- wait:0.7 cmd+ wait:0.35 tab wait:1.0 3 wait:1.0 cmd- wait:0.8
