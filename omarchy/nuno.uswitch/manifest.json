@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "nuno.uswitch",
+  "name": "uSwitch",
+  "version": "0.1.0",
+  "author": "nuno",
+  "description": "Window switcher with window thumbnails: every window gets its own tile, in most-recently-used order",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Switcher.qml"
+  }
+}
