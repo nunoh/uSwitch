@@ -7,7 +7,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private var launchAtLoginItem: NSMenuItem?
     private var checkUpdateItem: NSMenuItem?
     private let about = AboutWindow()
-    private let settings = SettingsWindow()
+    private lazy var settings = SettingsWindow { [weak self] in self?.about.show() }
 
     func install() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)

@@ -11,32 +11,30 @@ enum SettingsTab: String, CaseIterable {
         case .appearance: return "paintbrush"
         }
     }
-
-    // The window fits the content of each tab.
-    var windowSize: NSSize {
-        switch self {
-        case .general: return NSSize(width: 370, height: 442)
-        case .appearance: return NSSize(width: 370, height: 562)
-        }
-    }
 }
 
 @MainActor
 final class SettingsWindow {
+    fileprivate static let size = NSSize(width: 370, height: 532)
+    private let onShowAbout: () -> Void
     private var window: NSWindow?
+
+    init(onShowAbout: @escaping () -> Void = {}) {
+        self.onShowAbout = onShowAbout
+    }
 
     // `tab` applies only when the window is first created.
     func show(tab: SettingsTab = .general) {
         presentSingleton(
             &window,
             title: "uSwitch Settings",
-            size: tab.windowSize,
+            size: Self.size,
             styleMask: [.titled, .closable, .fullSizeContentView],
             // An overlay does not add to the layout size. Otherwise SwiftUI
             // makes the window taller by the height of the title bar.
             rootView: Color.clear
                 .overlay(alignment: .top) {
-                    SettingsView(settings: .shared, tab: tab) { [weak self] in self?.resize(to: $0) }
+                    SettingsView(settings: .shared, tab: tab, onShowAbout: onShowAbout)
                 }
                 .ignoresSafeArea()
         )
@@ -44,21 +42,12 @@ final class SettingsWindow {
         window?.titlebarAppearsTransparent = true
         window?.titleVisibility = .hidden
     }
-
-    // Keeps the top edge in place, so the tabs do not move under the pointer.
-    private func resize(to tab: SettingsTab) {
-        guard let window else { return }
-        var frame = window.frame
-        frame.origin.y += frame.height - tab.windowSize.height
-        frame.size = tab.windowSize
-        window.setFrame(frame, display: true, animate: true)
-    }
 }
 
 private struct SettingsView: View {
     @ObservedObject var settings: Settings
     @State var tab: SettingsTab
-    let onTabChange: (SettingsTab) -> Void
+    let onShowAbout: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -68,6 +57,10 @@ private struct SettingsView: View {
             }
             Spacer(minLength: 0)
             HStack {
+                Button("About uSwitch", action: onShowAbout)
+                    .buttonStyle(.link)
+                    .font(.system(size: 11))
+                    .padding(.leading, 12)
                 Spacer()
                 Button("Reset to Defaults") { settings.resetToDefaults() }
                     .controlSize(.small)
@@ -79,9 +72,8 @@ private struct SettingsView: View {
             TabSwitcher(selection: $tab).padding(.top, 10)
         }
         .font(.system(size: 12))
-        .frame(width: tab.windowSize.width, height: tab.windowSize.height)
+        .frame(width: SettingsWindow.size.width, height: SettingsWindow.size.height)
         .background(Color(nsColor: .windowBackgroundColor))
-        .onChange(of: tab) { onTabChange($0) }
     }
 }
 
@@ -118,7 +110,7 @@ private struct GeneralTab: View {
     @ObservedObject private var updates = UpdateChecker.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 26) {
             SettingsSection("Shortcuts") {
                 HotkeyRow(title: "Current Space", hotkey: $settings.primaryHotkey)
                 RowDivider()
@@ -127,7 +119,7 @@ private struct GeneralTab: View {
             SettingsSection("Behavior") {
                 SwitchRow(title: "Show minimized windows", isOn: $settings.minimizedShown)
                 RowDivider()
-                SwitchRow(title: "Include them when cycling", isOn: $settings.minimizedInCycle)
+                SwitchRow(title: "Include them when cycling", note: "Fn always steps through them", isOn: $settings.minimizedInCycle)
                     .disabled(!settings.minimizedShown)
                 RowDivider()
                 SliderRow(
@@ -141,7 +133,7 @@ private struct GeneralTab: View {
             }
             SettingsSection("Updates") {
                 // One switch for both the daily check and the install.
-                SwitchRow(title: "Install updates automatically", isOn: Binding(
+                SwitchRow(title: "Install updates automatically", note: "Checks daily, installs when you quit", isOn: Binding(
                     get: { updates.checksAutomatically && updates.downloadsAutomatically },
                     set: {
                         updates.setAutomaticChecks($0)
@@ -149,7 +141,7 @@ private struct GeneralTab: View {
                     }
                 ))
                 RowDivider()
-                SwitchRow(title: "Receive beta updates", isOn: Binding(
+                SwitchRow(title: "Receive beta updates", note: "New features first, maybe with bugs", isOn: Binding(
                     get: { updates.receivesBetas },
                     set: { updates.setReceivesBetas($0) }
                 ))
@@ -252,16 +244,17 @@ private struct SettingsRow<Control: View>: View {
             Spacer(minLength: 8)
             control
         }
-        .frame(height: note == nil ? 32 : 42)
+        .frame(height: note == nil ? 34 : 44)
     }
 }
 
 private struct SwitchRow: View {
     let title: String
+    var note: String?
     @Binding var isOn: Bool
 
     var body: some View {
-        SettingsRow(title: title) {
+        SettingsRow(title: title, note: note) {
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
