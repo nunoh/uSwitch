@@ -19,15 +19,18 @@ struct Hotkey: Equatable {
         modifiers.intersection(Self.relevantModifiers)
     }
 
-    var displayString: String {
-        var parts: [String] = []
-        if modifiers.contains(.maskControl) { parts.append("⌃") }
-        if modifiers.contains(.maskAlternate) { parts.append("⌥") }
-        if modifiers.contains(.maskShift) { parts.append("⇧") }
-        if modifiers.contains(.maskCommand) { parts.append("⌘") }
-        parts.append(label.isEmpty ? Self.keyName(keyCode) : label)
-        return parts.joined()
+    // One entry per key, in the standard macOS modifier order.
+    var keycaps: [String] {
+        var keys: [String] = []
+        if modifiers.contains(.maskControl) { keys.append("⌃") }
+        if modifiers.contains(.maskAlternate) { keys.append("⌥") }
+        if modifiers.contains(.maskShift) { keys.append("⇧") }
+        if modifiers.contains(.maskCommand) { keys.append("⌘") }
+        keys.append(label.isEmpty ? Self.keyName(keyCode) : label)
+        return keys
     }
+
+    var displayString: String { keycaps.joined() }
 
     // The modifiers that must be released to commit a switch. Shift is excluded:
     // it reverses the cycle direction. Shift-only sessions handle their release
@@ -110,22 +113,12 @@ final class Settings: ObservableObject {
     // Default opacity for an idle minimized icon.
     static let defaultMinimizedIconOpacity: Double = 0.4
 
-    enum TileSize: String, CaseIterable, Identifiable {
-        case small, medium, large
+    // 1 is a tile 180 points wide.
+    static let thumbnailScaleRange: ClosedRange<Double> = 0.8...1.2
 
-        var id: String { rawValue }
-        var label: String { rawValue.capitalized }
-
-        var width: CGFloat {
-            switch self {
-            case .small: return 150
-            case .medium: return 180
-            case .large: return 210
-            }
-        }
-        var height: CGFloat { (width * 2 / 3).rounded() }
-        var icon: CGFloat { (width * 0.31).rounded() }
-        var metrics: TileMetrics { TileMetrics(width: width, height: height, icon: icon) }
+    var tile: TileMetrics {
+        let width = (180 * thumbnailScale).rounded()
+        return TileMetrics(width: width, height: (width * 2 / 3).rounded(), icon: (width * 0.31).rounded())
     }
 
     @Published var primaryHotkey: Hotkey { didSet { persist() } }
@@ -135,7 +128,7 @@ final class Settings: ObservableObject {
     // Opacity of an idle minimized icon (1 = solid). The selected/hovered tile
     // always draws at full strength.
     @Published var minimizedIconOpacity: Double { didSet { persist() } }
-    @Published var tileSize: TileSize { didSet { persist() } }
+    @Published var thumbnailScale: Double { didSet { persist() } }
     @Published var otherSpaceScale: Double { didSet { persist() } }
     @Published var flickDelay: Double { didSet { persist() } }
 
@@ -148,7 +141,7 @@ final class Settings: ObservableObject {
         minimizedShown = true
         minimizedInCycle = false
         minimizedIconOpacity = Settings.defaultMinimizedIconOpacity
-        tileSize = .medium
+        thumbnailScale = 1
         otherSpaceScale = 0.72
         // No flick grace by default: the overlay shows on every switch, as it
         // did before this was configurable.
@@ -163,7 +156,7 @@ final class Settings: ObservableObject {
         minimizedShown = true
         minimizedInCycle = false
         minimizedIconOpacity = Settings.defaultMinimizedIconOpacity
-        tileSize = .medium
+        thumbnailScale = 1
         otherSpaceScale = 0.72
         flickDelay = 0
         UpdateChecker.shared.setAutomaticChecks(true)
@@ -178,7 +171,9 @@ final class Settings: ObservableObject {
         static let minimizedShown = "minimizedShown"
         static let minimizedInCycle = "minimizedInCycle"
         static let minimizedIconOpacity = "minimizedIconOpacity"
-        static let tileSize = "tileSize"
+        static let thumbnailScale = "thumbnailScale"
+        // "small", "medium" or "large", from before the size was a slider.
+        static let oldTileSize = "tileSize"
         static let otherSpaceScale = "otherSpaceScale"
         // Renamed from "flickDelay" so the pre-0 default (0.1s) does not linger.
         static let flickDelay = "flickDelaySeconds"
@@ -196,8 +191,10 @@ final class Settings: ObservableObject {
         if defaults.object(forKey: Key.minimizedIconOpacity) != nil {
             minimizedIconOpacity = defaults.double(forKey: Key.minimizedIconOpacity)
         }
-        if let raw = defaults.string(forKey: Key.tileSize), let size = TileSize(rawValue: raw) {
-            tileSize = size
+        if defaults.object(forKey: Key.thumbnailScale) != nil {
+            thumbnailScale = defaults.double(forKey: Key.thumbnailScale)
+        } else if let old = defaults.string(forKey: Key.oldTileSize) {
+            thumbnailScale = ["small": 150.0 / 180, "large": 210.0 / 180][old] ?? 1
         }
         if defaults.object(forKey: Key.otherSpaceScale) != nil {
             otherSpaceScale = defaults.double(forKey: Key.otherSpaceScale)
@@ -214,7 +211,7 @@ final class Settings: ObservableObject {
         defaults.set(minimizedShown, forKey: Key.minimizedShown)
         defaults.set(minimizedInCycle, forKey: Key.minimizedInCycle)
         defaults.set(minimizedIconOpacity, forKey: Key.minimizedIconOpacity)
-        defaults.set(tileSize.rawValue, forKey: Key.tileSize)
+        defaults.set(thumbnailScale, forKey: Key.thumbnailScale)
         defaults.set(otherSpaceScale, forKey: Key.otherSpaceScale)
         defaults.set(flickDelay, forKey: Key.flickDelay)
     }

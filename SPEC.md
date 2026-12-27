@@ -74,11 +74,11 @@
 - A Settings window (menu bar → Settings…, or Cmd+,) holds:
   - the two shortcuts, with a recorder that suspends the event tap while capturing;
   - whether minimized windows are shown, and whether Tab cycles through them;
-  - thumbnail size (small / medium / large);
+  - thumbnail size, from 80% to 120%;
   - how much smaller non-current Spaces render in the overview;
   - the opacity of the minimized icons;
   - the flick delay;
-  - updates: the daily check, automatic install, and beta updates.
+  - updates: one switch for the daily check and automatic install, and one for beta updates.
 - Values persist in UserDefaults and apply live, without a relaunch.
 - A "Reset to Defaults" button restores the shipped behaviour.
 
