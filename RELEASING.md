@@ -12,7 +12,7 @@ Two long-lived branches:
 Releases are automated with [release-please](https://github.com/googleapis/release-please) and GitHub Actions.
 
 1. **Every change lands through a PR.** Direct pushes to `dev` and `main` are blocked. Feature PRs are squash-merged and the **PR title becomes the commit subject**, so it must be a [Conventional Commit](https://www.conventionalcommits.org/) (`feat: …`, `fix: …`). The `PR title` check enforces this, and `CI` must pass.
-2. **Each merge to `dev` publishes a beta.** The `Beta` workflow builds `uSwitch-vX.Y.Z-beta.N-arm64.dmg` and `.zip` (X.Y.Z is the last stable version, N the build number) and replaces the `beta` prerelease. Users who turn on **Receive beta updates** get it through Sparkle.
+2. **Each merge to `dev` publishes a beta.** The `Beta` workflow builds `uSwitch-vX.Y.Z-beta.N-arm64.dmg` and `.zip` (X.Y.Z is the next stable version, N the number of commits since the last one) and replaces the `beta` prerelease. Users who turn on **Receive beta updates** get it through Sparkle.
 3. **Promote `dev` to `main`** when the betas are good: open a PR from `dev` to `main`, titled `chore: promote dev to main`, and merge it with **Create a merge commit**. Do not squash: release-please reads the individual `feat:`/`fix:` commits from `dev`.
 4. **release-please keeps a release PR open** on `main` (`chore: release vX.Y.Z`). Each merge to `main` updates it: next version, `CHANGELOG.md` entry, `version.txt`.
 5. **Merge the release PR to ship.** The `Release` workflow then tags `vX.Y.Z`, creates the GitHub release with the changelog entry as notes, builds `uSwitch-vX.Y.Z-arm64.dmg` and `.zip` on a macOS runner, signs the Sparkle `appcast.xml`, and attaches them to the release with a `SHA256SUMS.txt` and a build provenance attestation.
@@ -26,7 +26,7 @@ Branch from `main`, open the PR against `main`, and squash-merge it. Merge the r
 
 ### Versions and build numbers
 
-`CFBundleShortVersionString` is the version people see (`0.6.0`, `0.6.0-beta.57`). `CFBundleVersion` is the build number: the commit count (`git rev-list --count HEAD`), so CI checks out with `fetch-depth: 0`. Sparkle compares build numbers, so stable and beta builds share one order. A beta user who turns betas off keeps the beta until a stable build with a higher number ships.
+`CFBundleShortVersionString` is the version people see (`0.8.0`, `0.9.0-beta.3`). `scripts/beta-version.sh` works out the beta version, and N starts again after each stable release. `CFBundleVersion` is the build number: the commit count (`git rev-list --count HEAD`), so CI checks out with `fetch-depth: 0`. Sparkle compares build numbers, so stable and beta builds share one order. A beta user who turns betas off keeps the beta until a stable build with a higher number ships.
 
 ### Beta feed
 
