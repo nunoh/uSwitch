@@ -16,7 +16,7 @@ clips_dir, pill, out_dir, *clips = sys.argv[1:]
 LATENCY = 0.17
 # Seconds of video to keep before the first key, and after the last.
 LEAD = 0.5
-TAIL = {"switch": 1.4, "minimize": 0.7, "overview": 1.8, "quit": 1.2, "jump": 1.2, "spaces": 1.6, "appearance": 1.6}
+TAIL = {"switch": 1.4, "minimize": 0.7, "overview": 1.8, "quit": 1.2, "jump": 1.2, "spaces": 1.6}
 KEYS = {
     "switch": "⌘ ⇥",
     "overview": "⌘ ⇥ S",
@@ -24,7 +24,6 @@ KEYS = {
     "quit": "⌘ ⇥ W Q",
     "jump": "⌘ ⇥ 3",
     "spaces": "⌥ ⇥",
-    "appearance": "⌘ ⇥ ,",
 }
 GLYPH = {"tab": "⇥", "esc": "esc", "fn": "fn", "comma": ","}
 HELD = {"cmd+": "⌘", "opt+": "⌥"}
