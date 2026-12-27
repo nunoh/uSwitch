@@ -25,17 +25,17 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      # Full history: the build number is the commit count, and the notes list
-      # the commits since the last stable tag.
+      # Full history: the build number is the commit count, and the version
+      # and the notes come from the commits since the last stable tag.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Assign the beta version
         run: |
-          build=$(git rev-list --count HEAD)
-          echo "BUILD=$build" >> "$GITHUB_ENV"
-          echo "VERSION=$(cat version.txt)-beta.$build" >> "$GITHUB_ENV"
+          version=$(scripts/beta-version.sh)
+          echo "BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       # The update window and About → Changelog list what this beta adds
       # since the last stable release. The CHANGELOG.md change stays in CI.
