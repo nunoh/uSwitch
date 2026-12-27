@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/nunoh/uSwitch/compare/v0.7.0...v0.8.0) (2026-12-27)
+
+
+### ✨ Features
+
+* redesign settings and add a thumbnail size slider ([#38](https://github.com/nunoh/uSwitch/issues/38)) ([f88c83a](https://github.com/nunoh/uSwitch/commit/f88c83a544eca0d55ecf96b8adab584affa1129a))
+
 ## [0.7.0](https://github.com/nunoh/uSwitch/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
