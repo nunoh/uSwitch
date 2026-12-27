@@ -48,7 +48,7 @@ final class AboutWindow {
         presentSingleton(
             &window,
             title: "About uSwitch",
-            size: NSSize(width: 360, height: 440),
+            size: NSSize(width: 360, height: 390),
             styleMask: [.titled, .closable],
             rootView: AboutPane(onShowChangelog: { [weak self] in self?.changelog.show() })
         )
@@ -70,12 +70,6 @@ final class ChangelogWindow {
     }
 }
 
-private var versionString: String {
-    let info = Bundle.main.infoDictionary
-    let short = info?["CFBundleShortVersionString"] as? String
-    return short.map { "v\($0)" } ?? "dev"
-}
-
 private struct AboutPane: View {
     let onShowChangelog: () -> Void
 
@@ -89,7 +83,7 @@ private struct AboutPane: View {
             VStack(spacing: 4) {
                 Text("uSwitch")
                     .font(.system(size: 22, weight: .semibold))
-                Text(versionString)
+                Text(UpdateChecker.shared.versionLabel)
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
@@ -102,20 +96,20 @@ private struct AboutPane: View {
             VStack(spacing: 8) {
                 Link("GitHub Repository", destination: repoURL)
                 Link("Report an Issue", destination: issuesURL)
+                Button("Changelog", action: onShowChangelog)
+                    .buttonStyle(.link)
             }
             .font(.system(size: 13))
 
             Spacer()
 
-            Button("Changelog", action: onShowChangelog)
-                .keyboardShortcut(.defaultAction)
-
-            Text("© \(currentYear) NH")
+            // Verbatim, or SwiftUI formats the year as a number: "2.026".
+            Text(verbatim: "© \(currentYear) NH")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }
         .padding(24)
-        .frame(width: 360, height: 440)
+        .frame(width: 360, height: 390)
     }
 
     private var currentYear: Int {

@@ -42,7 +42,14 @@ final class UpdateChecker: ObservableObject {
         ]
     }
 
-    private var isReleaseBuild: Bool {
+    var versionLabel: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        guard isReleaseBuild, let version else { return "Development build" }
+        return "Version \(version)"
+    }
+
+    // Dev builds have no update feed to compare with.
+    var isReleaseBuild: Bool {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String != "dev"
     }
 

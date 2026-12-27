@@ -110,7 +110,7 @@ private struct GeneralTab: View {
     @ObservedObject private var updates = UpdateChecker.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
+        VStack(alignment: .leading, spacing: 24) {
             SettingsSection("Shortcuts") {
                 HotkeyRow(title: "Current Space", hotkey: $settings.primaryHotkey)
                 RowDivider()
@@ -132,6 +132,12 @@ private struct GeneralTab: View {
                 )
             }
             SettingsSection("Updates") {
+                SettingsRow(title: updates.versionLabel) {
+                    Button("Check for Updates") { updates.checkForUpdates() }
+                        .controlSize(.small)
+                        .disabled(!updates.isReleaseBuild)
+                }
+                RowDivider()
                 // One switch for both the daily check and the install.
                 SwitchRow(title: "Install updates automatically", note: "Checks daily, installs when you quit", isOn: Binding(
                     get: { updates.checksAutomatically && updates.downloadsAutomatically },
