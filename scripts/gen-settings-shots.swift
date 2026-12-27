@@ -13,6 +13,9 @@ final class UpdateChecker: ObservableObject {
     @Published var checksAutomatically = true
     @Published var downloadsAutomatically = true
     @Published var receivesBetas = false
+    let isReleaseBuild = true
+    let versionLabel = "Version " + (try! String(contentsOfFile: "version.txt", encoding: .utf8)).trimmingCharacters(in: .whitespacesAndNewlines)
+    func checkForUpdates() {}
     func setAutomaticChecks(_ on: Bool) { checksAutomatically = on }
     func setAutomaticDownloads(_ on: Bool) { downloadsAutomatically = on }
     func setReceivesBetas(_ on: Bool) { receivesBetas = on }
