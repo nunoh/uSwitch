@@ -248,7 +248,7 @@ final class OverlayModel: ObservableObject {
     @Published var thumbnails: [CGWindowID: NSImage] = [:]
     @Published var selectedIndex: Int = 0
     @Published var hoveredIndex: Int?
-    @Published var tile: TileMetrics = Settings.shared.tileSize.metrics
+    @Published var tile: TileMetrics = Settings.shared.tile
     @Published var maxHeight: CGFloat = 800
     @Published var minimizedIconOpacity: CGFloat = CGFloat(Settings.defaultMinimizedIconOpacity)
     var onSelect: (Int) -> Void = { _ in }
@@ -1051,7 +1051,7 @@ final class Switcher {
 
     private func render(animated: Bool = false, flight: Bool = false) {
         let modelSections = overlaySections()
-        let metrics = Settings.shared.tileSize.metrics
+        let metrics = Settings.shared.tile
         let maxH = overlayMaxHeight()
 
         // Install the persistent host once. Its `@Namespace` — used for the
@@ -1126,7 +1126,7 @@ final class Switcher {
         // enough to measure the layout.
         let probe = OverlayModel()
         probe.sections = stripped
-        probe.tile = Settings.shared.tileSize.metrics
+        probe.tile = Settings.shared.tile
         probe.maxHeight = overlayMaxHeight()
         probe.selectedIndex = -1
         return NSHostingView(rootView: OverlayRoot(model: probe)).fittingSize.height
@@ -1190,7 +1190,7 @@ final class Switcher {
                     for: section.active.count,
                     scale: scale,
                     on: openScreen,
-                    tile: Settings.shared.tileSize.metrics
+                    tile: Settings.shared.tile
                 ),
                 minimizedPerRow: minimizedTilesPerRow(on: openScreen),
                 active: active,

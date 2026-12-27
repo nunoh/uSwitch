@@ -198,15 +198,15 @@ for clip in "${wanted[@]}"; do
       # live preview and ends on the size it started with.
       open_settings() { "$bin/drive" park cmd+ wait:0.35 tab wait:0.6 comma wait:0.4 cmd- wait:1.2 >/dev/null; winid uSwitch "uSwitch Settings"; }
       at() { "$bin/win" find uSwitch "$1" || die "no $1 in Settings"; }
-      size=$(defaults read com.nh.uswitch tileSize 2>/dev/null || echo medium)
-      size="$(tr '[:lower:]' '[:upper:]' <<<"${size:0:1}")${size:1}"
+      size=$(defaults read com.nh.uswitch thumbnailScale 2>/dev/null || echo 1)
       sw=$(open_settings) || exit 1
-      # Each size moves the buttons below the preview, so this walks the same
-      # clicks the clip makes and measures each button just before its click.
+      # The slider runs from 0.8 to 1.2 and its knob travels 42 points each side
+      # of the centre, which is 1.
       tab_xy=$(at Appearance); "$bin/drive" click:"$tab_xy" wait:1 >/dev/null
-      large=$(at Large); "$bin/drive" click:"$large" wait:1 >/dev/null
-      small=$(at Small); "$bin/drive" click:"$small" wait:1 >/dev/null
-      start=$(at "$size"); "$bin/drive" click:"$start" wait:1 >/dev/null
+      slider=$(at "Thumbnail size"); x=${slider%,*}; y=${slider#*,}
+      large=$((x + 42)),$y
+      small=$((x - 42)),$y
+      start=$(awk -v x="$x" -v s="$size" 'BEGIN { printf "%.0f", x + (s - 1) / 0.2 * 42 }'),$y
       "$bin/drive" click:"$(at General)" wait:0.5 >/dev/null
       "$bin/win" close "$sw"; sleep 1
       home

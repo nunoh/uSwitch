@@ -14,43 +14,22 @@ struct OverlayPreview: View {
     @ObservedObject var settings: Settings
     @Namespace private var iconFlight
 
-    // The settings pane is 480 wide; the form insets leave roughly this much
-    // for the preview. Kept slightly under the real figure so a larger tile
-    // size never clips.
-    private static let availableWidth: CGFloat = 440
-    private static let padding: CGFloat = 12
+    private static let height: CGFloat = 316
+    // Fixed, so a thumbnail size change stays visible. The largest sizes just
+    // fit the height.
+    private static let scale: CGFloat = 0.6
 
     var body: some View {
-        let model = makeModel()
-        // The real overlay is a content-hugging panel floating over the
-        // desktop, its glass sampling the wallpaper behind it. Mirror that: the
-        // user's actual wallpaper underneath, a soft drop shadow, and — only
-        // when the chosen tile size would overflow this narrow pane — a small
-        // scale-down so the sample fits rather than clips.
-        OverlayView(model: model, iconFlight: iconFlight)
+        // The user's actual wallpaper underneath, because the overlay's glass
+        // samples what is behind it.
+        OverlayView(model: makeModel(), iconFlight: iconFlight)
             .fixedSize()
-            .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
-            .padding(Self.padding)
-            .background(PreviewBackdrop())
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(Color.primary.opacity(0.08))
-            )
-            .scaleEffect(scale)
-            .frame(width: naturalWidth * scale)
-            .frame(maxWidth: .infinity, alignment: .center)
-    }
-
-    // Width the overlay lays out at, from the real layout constants, so the
-    // scale factor can be worked out without measuring at runtime.
-    private var naturalWidth: CGFloat {
-        let tile = settings.tileSize.metrics.width
-        return 2 * tile + tileSpacing + overlayPadding * 2 + Self.padding * 2
-    }
-
-    private var scale: CGFloat {
-        min(1, Self.availableWidth / naturalWidth)
+            .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+            .scaleEffect(Self.scale)
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     // Build the overlay's render state from the current settings. A fresh model
@@ -58,23 +37,43 @@ struct OverlayPreview: View {
     // identity the way the real overlay does.
     private func makeModel() -> OverlayModel {
         let model = OverlayModel()
-        model.tile = settings.tileSize.metrics
-        model.maxHeight = 400
+        model.tile = settings.tile
+        model.maxHeight = 700
         model.minimizedIconOpacity = CGFloat(settings.minimizedIconOpacity)
         // Show one selected thumbnail and one hovered minimized icon, so both
         // the accent selection and the "solid when targeted" icon are visible.
         model.selectedIndex = 0
         model.hoveredIndex = 4
 
-        model.sections = [previewSection()]
+        model.sections = [currentSpace(), otherSpace()]
         model.thumbnails = [
             1: MockWindow.safari,
             2: MockWindow.finder,
+            7: MockWindow.finder,
+            8: MockWindow.safari,
         ]
         return model
     }
 
-    private func previewSection() -> OverlaySection {
+    // Shows the effect of the "Other Spaces" size.
+    private func otherSpace() -> OverlaySection {
+        let windows = [
+            sampleWindow(id: 7, title: "Budget", app: "Finder", bundleID: "com.apple.finder"),
+            sampleWindow(id: 8, title: "Reading List", app: "Safari", bundleID: "com.apple.Safari"),
+        ]
+        return OverlaySection(
+            id: "other",
+            title: "Desktop 2",
+            isCurrent: false,
+            scale: settings.otherSpaceScale,
+            maxTilesPerRow: windows.count,
+            minimizedPerRow: 8,
+            active: windows.enumerated().map { IndexedWindow(index: 6 + $0.offset, window: $0.element) },
+            minimized: []
+        )
+    }
+
+    private func currentSpace() -> OverlaySection {
         let active = [
             sampleWindow(id: 1, title: "Apple — Safari", app: "Safari", bundleID: "com.apple.Safari"),
             sampleWindow(id: 2, title: "Documents", app: "Finder", bundleID: "com.apple.finder"),
@@ -97,8 +96,8 @@ struct OverlayPreview: View {
         }
 
         return OverlaySection(
-            id: "preview",
-            title: nil,
+            id: "current",
+            title: "Desktop 1",
             isCurrent: true,
             scale: 1,
             maxTilesPerRow: max(1, active.count),
@@ -127,7 +126,7 @@ struct OverlayPreview: View {
 
 // The user's desktop picture, so the translucent overlay is judged against the
 // real thing. Falls back to a neutral gradient when no picture is available.
-private struct PreviewBackdrop: View {
+struct PreviewBackdrop: View {
     var body: some View {
         ZStack {
             if let wallpaper = Self.wallpaper {

@@ -85,20 +85,13 @@ func savePNG(of window: NSWindow, to url: URL) {
 @MainActor
 func captureSettings() {
     Settings.shared.resetToDefaults()
-    let settings = SettingsWindow()
-    settings.show()
-    guard let window = NSApp.windows.first(where: { $0.title == "uSwitch Settings" }) else { fatalError("no settings window") }
-    pump(1)
-    savePNG(of: window, to: out.appendingPathComponent("settings-general.png"))
-    func tabPicker(in view: NSView) -> NSSegmentedControl? {
-        (view as? NSSegmentedControl) ?? view.subviews.lazy.compactMap(tabPicker).first
+    for tab in SettingsTab.allCases {
+        SettingsWindow().show(tab: tab)
+        guard let window = NSApp.windows.first(where: { $0.title == "uSwitch Settings" && $0.isVisible }) else { fatalError("no settings window") }
+        pump(1)
+        savePNG(of: window, to: out.appendingPathComponent("settings-\(tab.rawValue.lowercased()).png"))
+        window.orderOut(nil)
     }
-    guard let tabs = window.contentView?.superview.flatMap(tabPicker) else { fatalError("no tab picker") }
-    tabs.selectedSegment = 1
-    tabs.sendAction(tabs.action, to: tabs.target)
-    pump(1)
-    savePNG(of: window, to: out.appendingPathComponent("settings-appearance.png"))
-    window.orderOut(nil)
 }
 
 let out = URL(fileURLWithPath: CommandLine.arguments[1])

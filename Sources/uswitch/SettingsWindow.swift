@@ -1,32 +1,114 @@
 import AppKit
 import SwiftUI
 
+enum SettingsTab: String, CaseIterable {
+    case general = "General"
+    case appearance = "Appearance"
+
+    var icon: String {
+        switch self {
+        case .general: return "gearshape"
+        case .appearance: return "paintbrush"
+        }
+    }
+
+    // The window fits the content of each tab.
+    var windowSize: NSSize {
+        switch self {
+        case .general: return NSSize(width: 370, height: 442)
+        case .appearance: return NSSize(width: 370, height: 562)
+        }
+    }
+}
+
 @MainActor
 final class SettingsWindow {
     private var window: NSWindow?
 
-    func show() {
+    // `tab` applies only when the window is first created.
+    func show(tab: SettingsTab = .general) {
         presentSingleton(
             &window,
             title: "uSwitch Settings",
-            size: NSSize(width: 480, height: 620),
-            styleMask: [.titled, .closable],
-            rootView: SettingsView(settings: .shared)
+            size: tab.windowSize,
+            styleMask: [.titled, .closable, .fullSizeContentView],
+            // An overlay does not add to the layout size. Otherwise SwiftUI
+            // makes the window taller by the height of the title bar.
+            rootView: Color.clear
+                .overlay(alignment: .top) {
+                    SettingsView(settings: .shared, tab: tab) { [weak self] in self?.resize(to: $0) }
+                }
+                .ignoresSafeArea()
         )
+        // The tabs and the preview reach the top edge of the window.
+        window?.titlebarAppearsTransparent = true
+        window?.titleVisibility = .hidden
+    }
+
+    // Keeps the top edge in place, so the tabs do not move under the pointer.
+    private func resize(to tab: SettingsTab) {
+        guard let window else { return }
+        var frame = window.frame
+        frame.origin.y += frame.height - tab.windowSize.height
+        frame.size = tab.windowSize
+        window.setFrame(frame, display: true, animate: true)
     }
 }
 
 private struct SettingsView: View {
     @ObservedObject var settings: Settings
+    @State var tab: SettingsTab
+    let onTabChange: (SettingsTab) -> Void
 
     var body: some View {
-        TabView {
-            GeneralTab(settings: settings)
-                .tabItem { Label("General", systemImage: "gearshape") }
-            AppearanceTab(settings: settings)
-                .tabItem { Label("Appearance", systemImage: "paintbrush") }
+        VStack(spacing: 0) {
+            switch tab {
+            case .general: GeneralTab(settings: settings)
+            case .appearance: AppearanceTab(settings: settings)
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Spacer()
+                Button("Reset to Defaults") { settings.resetToDefaults() }
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 14)
         }
-        .frame(width: 480, height: 620)
+        .overlay(alignment: .top) {
+            TabSwitcher(selection: $tab).padding(.top, 10)
+        }
+        .font(.system(size: 12))
+        .frame(width: tab.windowSize.width, height: tab.windowSize.height)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: tab) { onTabChange($0) }
+    }
+}
+
+private struct TabSwitcher: View {
+    @Binding var selection: SettingsTab
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(SettingsTab.allCases, id: \.self) { tab in
+                let selected = tab == selection
+                Button { selection = tab } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.icon).font(.system(size: 11))
+                        Text(tab.rawValue).fontWeight(.medium)
+                    }
+                    .foregroundStyle(selected ? .primary : .secondary)
+                    .frame(width: 102, height: 24)
+                    .background(Capsule().fill(Color.primary.opacity(selected ? 0.15 : 0)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(.regularMaterial))
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
     }
 }
 
@@ -36,88 +118,79 @@ private struct GeneralTab: View {
     @ObservedObject private var updates = UpdateChecker.shared
 
     var body: some View {
-        Form {
-            Section("Shortcuts") {
-                HotkeyRow(title: "Switcher (current Space)", hotkey: $settings.primaryHotkey)
-                HotkeyRow(title: "All-Spaces overview", hotkey: $settings.overviewHotkey)
-                Text("Press Fn while the switcher is open to step through minimized windows; hold to repeat. Shift reverses the Tab cycle.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsSection("Shortcuts") {
+                HotkeyRow(title: "Current Space", hotkey: $settings.primaryHotkey)
+                RowDivider()
+                HotkeyRow(title: "All Spaces", hotkey: $settings.overviewHotkey)
             }
-
-            Section("Behavior") {
-                Toggle("Show minimized windows", isOn: $settings.minimizedShown)
-                Toggle("Cycle through minimized windows", isOn: $settings.minimizedInCycle)
+            SettingsSection("Behavior") {
+                SwitchRow(title: "Show minimized windows", isOn: $settings.minimizedShown)
+                RowDivider()
+                SwitchRow(title: "Include them when cycling", isOn: $settings.minimizedInCycle)
                     .disabled(!settings.minimizedShown)
-                ValueSlider(
+                RowDivider()
+                SliderRow(
                     title: "Flick delay",
+                    note: "Faster taps skip the popup",
                     value: $settings.flickDelay,
                     range: 0...0.3,
                     step: 0.01,
-                    display: String(format: "%.2fs", settings.flickDelay)
+                    display: settings.flickDelay == 0 ? "Off" : String(format: "%.2fs", settings.flickDelay)
                 )
-                Text("A quicker tap than this switches without showing the overlay.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
             }
-
-            Section("Updates") {
-                Toggle("Check for updates daily", isOn: Binding(
-                    get: { updates.checksAutomatically },
-                    set: { updates.setAutomaticChecks($0) }
+            SettingsSection("Updates") {
+                // One switch for both the daily check and the install.
+                SwitchRow(title: "Install updates automatically", isOn: Binding(
+                    get: { updates.checksAutomatically && updates.downloadsAutomatically },
+                    set: {
+                        updates.setAutomaticChecks($0)
+                        updates.setAutomaticDownloads($0)
+                    }
                 ))
-                Toggle("Download and install updates automatically", isOn: Binding(
-                    get: { updates.downloadsAutomatically },
-                    set: { updates.setAutomaticDownloads($0) }
-                ))
-                .disabled(!updates.checksAutomatically)
-                Toggle("Receive beta updates", isOn: Binding(
+                RowDivider()
+                SwitchRow(title: "Receive beta updates", isOn: Binding(
                     get: { updates.receivesBetas },
                     set: { updates.setReceivesBetas($0) }
                 ))
-                Text("Updates are signed and installed when you quit uSwitch. Betas get new features first and may have bugs.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                HStack {
-                    Spacer()
-                    Button("Reset to Defaults") { settings.resetToDefaults() }
-                }
             }
         }
-        .formStyle(.grouped)
+        .padding(.horizontal, 16)
+        .padding(.top, 52)
     }
 }
 
-// The appearance controls, next to the live preview they affect.
+// The appearance controls, under the live preview they affect.
 private struct AppearanceTab: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
-        Form {
-            Section {
-                OverlayPreview(settings: settings)
-            }
+        VStack(spacing: 16) {
+            OverlayPreview(settings: settings)
+                .padding(.top, 46)
+                .padding(.bottom, 10)
+                .background(PreviewBackdrop())
+                .clipped()
 
-            Section("Thumbnails") {
-                Picker("Size", selection: $settings.tileSize) {
-                    ForEach(Settings.TileSize.allCases) { size in
-                        Text(size.label).tag(size)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                ValueSlider(
-                    title: "Other Spaces size",
+            SettingsSection("Thumbnails") {
+                SliderRow(
+                    title: "Size",
+                    accessibilityLabel: "Thumbnail size",
+                    value: $settings.thumbnailScale,
+                    range: Settings.thumbnailScaleRange,
+                    step: 0.02,
+                    display: "\(Int((settings.thumbnailScale * 100).rounded()))%"
+                )
+                RowDivider()
+                SliderRow(
+                    title: "Other Spaces",
                     value: $settings.otherSpaceScale,
                     range: 0.5...1.0,
                     step: 0.02,
                     display: "\(Int((settings.otherSpaceScale * 100).rounded()))%"
                 )
-
-                ValueSlider(
+                RowDivider()
+                SliderRow(
                     title: "Minimized icon opacity",
                     value: $settings.minimizedIconOpacity,
                     range: 0.2...1.0,
@@ -125,28 +198,122 @@ private struct AppearanceTab: View {
                     display: "\(Int((settings.minimizedIconOpacity * 100).rounded()))%"
                 )
             }
+            .padding(.horizontal, 16)
         }
-        .formStyle(.grouped)
     }
 }
 
-private struct ValueSlider: View {
+// MARK: - Building blocks
+
+private struct SettingsSection<Content: View>: View {
     let title: String
+    @ViewBuilder let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 12)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 0) { content }
+                .padding(.horizontal, 12)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.055)))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.06)))
+        }
+    }
+}
+
+private struct RowDivider: View {
+    var body: some View { Divider().opacity(0.7) }
+}
+
+private struct SettingsRow<Control: View>: View {
+    let title: String
+    var note: String?
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                if let note {
+                    Text(note)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            control
+        }
+        .frame(height: note == nil ? 32 : 42)
+    }
+}
+
+private struct SwitchRow: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        SettingsRow(title: title) {
+            Toggle(title, isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+        }
+    }
+}
+
+private struct SliderRow: View {
+    let title: String
+    var note: String?
+    var accessibilityLabel: String?
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
     let display: String
 
+    // Rounds here, because Slider's own `step` draws a tick for each value.
+    private var stepped: Binding<Double> {
+        Binding(
+            get: { value },
+            set: { value = min(max(($0 / step).rounded() * step, range.lowerBound), range.upperBound) }
+        )
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text(display)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+        SettingsRow(title: title, note: note) {
+            Slider(value: stepped, in: range) { Text(accessibilityLabel ?? title) }
+                .labelsHidden()
+                .controlSize(.mini)
+                .frame(width: 100)
+            Text(display)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(width: 36, alignment: .trailing)
+        }
+    }
+}
+
+private struct Keycaps: View {
+    let keys: [String]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+                Text(key)
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .padding(.horizontal, key.count > 1 ? 6 : 0)
+                    .frame(minWidth: 20, minHeight: 20)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.12)))
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.14)))
             }
-            Slider(value: $value, in: range, step: step)
         }
     }
 }
@@ -159,13 +326,15 @@ private struct HotkeyRow: View {
     @State private var monitor: Any?
 
     var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Button(recording ? "Press keys…" : hotkey.displayString) {
-                recording ? stop() : start()
+        SettingsRow(title: title) {
+            Button { recording ? stop() : start() } label: {
+                Keycaps(keys: recording ? ["Press keys…"] : hotkey.keycaps)
+                    .contentShape(Rectangle())
             }
-            .frame(minWidth: 110)
+            .buttonStyle(.plain)
+            .help("Click to change the shortcut")
+            .accessibilityLabel("\(title) shortcut")
+            .accessibilityValue(recording ? "Press keys" : hotkey.displayString)
         }
         .onDisappear { stop() }
     }
