@@ -12,6 +12,8 @@ Small, native, and open source, for macOS and Linux.
 brew install --cask nunoh/tap/uswitch
 ```
 
+On Linux? See the install steps for [Omarchy](#omarchy) and [GNOME](#gnome).
+
 [Download](https://github.com/nunoh/uSwitch/releases/latest) · [Why uSwitch](#why-uswitch) · [Features](#features) · [Install](#install) · [Shortcuts](#shortcuts) · [Settings](#settings) · [Alternatives](#alternatives)
 
 <p align="center"><img src="docs/media/switch.gif" width="680" alt="Hold Command and tap Tab: a row of window thumbnails opens, the selection moves along it, and releasing Command raises the selected window"></p>
@@ -39,8 +41,8 @@ brew install --cask nunoh/tap/uswitch
     <td align="center" width="50%"><a href="docs/media/jump.gif"><img src="docs/media/jump.gif" width="400" alt="With the switcher open, Command 3 raises the third window at once, without releasing Command"></a><br><b>Jump by number</b><br>Press <kbd>Cmd</kbd>+<kbd>1</kbd> to <kbd>9</kbd> to go straight to a window.</td>
   </tr>
   <tr>
-    <td align="center" width="50%"><a href="docs/media/settings-appearance.png"><img src="docs/media/settings-appearance.png" height="250" alt="Appearance settings: a live preview of the switcher above sliders for the thumbnail size, the other Spaces and the minimized icons"></a><br><b>Make it yours</b><br>Shortcuts, sizes and more, with a live preview.</td>
     <td align="center" width="50%"><a href="docs/media/spaces.gif"><img src="docs/media/spaces.gif" width="400" alt="Option Tab opens the windows of every Space, grouped under a label for each Space"></a><br><b>Spaces at a glance</b><br><kbd>Option</kbd>+<kbd>Tab</kbd> shows every Space, grouped and labelled.</td>
+    <td align="center" width="50%"><a href="docs/media/settings-appearance.png"><img src="docs/media/settings-appearance.png" height="250" alt="Appearance settings: a live preview of the switcher above sliders for the thumbnail size, the other Spaces and the minimized icons"></a><br><b>Make it yours</b><br>Shortcuts, sizes and more, with a live preview.</td>
   </tr>
 </table>
 

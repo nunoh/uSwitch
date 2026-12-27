@@ -14,10 +14,15 @@ struct OverlayPreview: View {
     @ObservedObject var settings: Settings
     @Namespace private var iconFlight
 
-    private static let height: CGFloat = 316
-    // Fixed, so a thumbnail size change stays visible. The largest sizes just
-    // fit the height.
-    private static let scale: CGFloat = 0.6
+    private static let height: CGFloat = 280
+
+    // Fixed for most sizes, so a thumbnail size change stays visible. Only the
+    // largest ones shrink to fit.
+    private var scale: CGFloat {
+        // Everything but the two rows of thumbnails is about 224 points high.
+        let natural = 224 + settings.tile.height * (1 + settings.otherSpaceScale)
+        return min(0.6, (Self.height - 8) / natural)
+    }
 
     var body: some View {
         // The user's actual wallpaper underneath, because the overlay's glass
@@ -25,7 +30,7 @@ struct OverlayPreview: View {
         OverlayView(model: makeModel(), iconFlight: iconFlight)
             .fixedSize()
             .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
-            .scaleEffect(Self.scale)
+            .scaleEffect(scale)
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
             .allowsHitTesting(false)
