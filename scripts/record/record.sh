@@ -22,7 +22,7 @@ here=$PWD/scripts/record
 work=${RECORD_WORK:-$(mktemp -d -t uswitch-record)}
 bin=$work/bin scene=$work/scene clips=$work/clips
 mkdir -p "$bin" "$scene" "$clips"
-all=(switch minimize overview jump spaces appearance quit)
+all=(switch minimize overview jump spaces quit)
 wanted=("${@:-${all[@]}}")
 apps=Safari,Weather,Calculator,TextEdit,Clock,Preview,Maps,uSwitch
 scene_apps=(Safari Weather Calculator TextEdit Clock Preview Maps)
@@ -192,27 +192,6 @@ for clip in "${wanted[@]}"; do
     spaces)
       rec spaces 10 opt+ wait:0.35 tab wait:0.9 tab wait:0.9 tab wait:1.1 opt- wait:1.4
       "$bin/win" space right; sleep 1.5
-      ;;
-    appearance)
-      # Opens Settings from the switcher, then tries the thumbnail sizes in the
-      # live preview and ends on the size it started with.
-      open_settings() { "$bin/drive" park cmd+ wait:0.35 tab wait:0.6 comma wait:0.4 cmd- wait:1.2 >/dev/null; winid uSwitch "uSwitch Settings"; }
-      at() { "$bin/win" find uSwitch "$1" || die "no $1 in Settings"; }
-      size=$(defaults read com.nh.uswitch thumbnailScale 2>/dev/null || echo 1)
-      sw=$(open_settings) || exit 1
-      # The slider runs from 0.8 to 1.2 and its knob travels 42 points each side
-      # of the centre, which is 1.
-      tab_xy=$(at Appearance); "$bin/drive" click:"$tab_xy" wait:1 >/dev/null
-      slider=$(at "Thumbnail size"); x=${slider%,*}; y=${slider#*,}
-      large=$((x + 42)),$y
-      small=$((x - 42)),$y
-      start=$(awk -v x="$x" -v s="$size" 'BEGIN { printf "%.0f", x + (s - 1) / 0.2 * 42 }'),$y
-      "$bin/drive" click:"$(at General)" wait:0.5 >/dev/null
-      "$bin/win" close "$sw"; sleep 1
-      home
-      rec appearance 14 cmd+ wait:0.35 tab wait:0.8 comma wait:0.4 cmd- wait:1.2 click:"$tab_xy" wait:1.2 \
-        click:"$large" wait:1.4 click:"$small" wait:1.4 click:"$start" wait:1.2
-      "$bin/win" close "$(winid uSwitch "uSwitch Settings")"; sleep 1
       ;;
     quit)
       # Closes the Wikipedia window (Safari keeps GitHub), then quits Calculator.
