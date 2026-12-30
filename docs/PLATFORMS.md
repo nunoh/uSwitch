@@ -16,7 +16,7 @@ What each version of uSwitch can do. For contributors: use it to see where the p
 | Opens on the screen in use | ✅ Under the pointer | ✅ Focused monitor | ✅ Current monitor |
 | Pick with the mouse | ✅ | ✅ | ❌ |
 | <kbd>Esc</kbd> never reaches other apps | ✅ | ✅ Through a Hyprland submap | ✅ |
-| Settings | ✅ Settings window | ⚠️ Config variables only | ❌ |
+| Settings | ✅ Settings window | ⚠️ Config variables, and the size in the QML | ❌ |
 | Change the opening shortcut | ✅ In Settings | ✅ <kbd>Super</kbd> or <kbd>Alt</kbd>, in the config | ❌ <kbd>Alt</kbd> or <kbd>Super</kbd>+<kbd>Tab</kbd> |
 | Automatic updates | ✅ Signed | ❌ Run `make install-omarchy` again | ❌ Run the install again |
 | Send a window to another Space | 🚧 In progress | ❌ | ❌ |
