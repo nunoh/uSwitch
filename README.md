@@ -111,6 +111,8 @@ After each update, run `make install-omarchy` and `omarchy-restart-shell` again.
 
 > [!TIP]
 > To hold <kbd>Alt</kbd> in place of <kbd>Super</kbd>, set `uswitch_hold = "ALT"` and `uswitch_hold_key = "Alt_L"` before the `require`.
+>
+> To make the switcher larger or smaller, change `sizeScale` in `omarchy/nuno.uswitch/Switcher.qml` before you install. It starts at `0.75` of the macOS sizes, which suits a 1080p monitor.
 
 ### GNOME
 
@@ -213,7 +215,8 @@ Local builds use a stable self-signed certificate (`scripts/setup-cert.sh`), so 
 
 To work on the Omarchy plugin, see [omarchy/nuno.uswitch](omarchy/nuno.uswitch):
 
-- `make test-omarchy` tests the window list in `SwitcherModel.js` (needs Node).
+- `omarchy/dev-session.sh start` opens a separate Hyprland session with the plugin on workspace 9, so you can test it without touching your desktop. [AGENTS.md](AGENTS.md) shows how to use it.
+- `make test-omarchy` tests the window list and layout in `SwitcherModel.js` (needs Node).
 - `omarchy-shell nuno.uswitch dump false` prints the windows it would list (`true` for all workspaces).
 
 To work on the GNOME extension, see [gnome-extension/DEVELOPING.md](gnome-extension/DEVELOPING.md).

@@ -166,12 +166,84 @@ function nthCurrent(sections, n) {
   return ""
 }
 
-// Split a list into rows of at most size items.
-function chunk(list, size) {
-  var n = Math.max(1, Math.floor(size) || 1)
-  var out = []
-  for (var i = 0; i < list.length; i += n) out.push(list.slice(i, i + n))
+// How many items of a width fit in the available width, at least one.
+function perRow(available, size, gap) {
+  return Math.max(1, Math.floor((available + gap) / (size + gap)))
+}
+
+function span(count, size, gap) {
+  return count > 0 ? count * size + (count - 1) * gap : 0
+}
+
+// Where item index of count goes in rows of at most per items, each row
+// centered in width. Right-to-left languages fill a row from the right.
+function gridPosition(index, count, per, size, height, gap, width, rightToLeft) {
+  var row = Math.floor(index / per)
+  var inRow = Math.min(per, count - row * per)
+  var column = index - row * per
+  if (rightToLeft) column = inRow - 1 - column
+  return {
+    x: Math.round((width - span(inRow, size, gap)) / 2) + column * (size + gap),
+    y: row * (height + gap)
+  }
+}
+
+// Place the sections under each other. m holds the measurements:
+// { overview, maxWidth, slotWidth(scale), slotHeight(scale), otherScale, tileGap,
+//   minimizedSize, minimizedGap, minimizedTop, inset, headerHeight, emptyHeight,
+//   spacing }
+// Each item's bodyY is where its tiles start in the whole column, below the
+// name; bodyHeight is what the plain switcher shows of that section.
+function layoutSections(sections, m) {
+  var inset = m.overview ? m.inset : 0
+  var available = m.maxWidth - inset * 2
+  var out = { width: m.slotWidth(1), height: 0, byId: {}, current: null }
+  var y = 0
+  for (var i = 0; i < sections.length; i++) {
+    var s = sections[i]
+    var scale = m.overview && !s.current ? m.otherScale : 1
+    var slotW = m.slotWidth(scale), slotH = m.slotHeight(scale)
+    var per = perRow(available, slotW, m.tileGap)
+    var miniPer = perRow(available, m.minimizedSize, m.minimizedGap)
+    var tilesHeight = span(Math.ceil(s.active.length / per), slotH, m.tileGap)
+    var miniHeight = span(Math.ceil(s.minimized.length / miniPer), m.minimizedSize, m.minimizedGap)
+    var miniY = tilesHeight > 0 && miniHeight > 0 ? tilesHeight + m.minimizedTop : tilesHeight
+    var bodyHeight = miniY + miniHeight
+    if (bodyHeight === 0 && m.overview) bodyHeight = m.emptyHeight
+    var bodyOffset = inset + (m.overview ? m.headerHeight : 0)
+    if (i > 0) y += m.spacing
+    var item = {
+      y: y, height: bodyOffset + bodyHeight + inset, scale: scale,
+      bodyOffset: bodyOffset, bodyY: y + bodyOffset, bodyHeight: bodyHeight,
+      minimizedY: miniY, perRow: per, minimizedPerRow: miniPer
+    }
+    out.byId[s.workspaceId] = item
+    if (s.current) out.current = item
+    out.width = Math.max(out.width,
+      span(Math.min(s.active.length, per), slotW, m.tileGap) + inset * 2,
+      span(Math.min(s.minimized.length, miniPer), m.minimizedSize, m.minimizedGap) + inset * 2)
+    y += item.height
+  }
+  out.width = Math.min(out.width, m.maxWidth)
+  out.height = y
   return out
+}
+
+function clamp(value, low, high) {
+  return Math.max(low, Math.min(high, value))
+}
+
+// Place a panel of the column's height on the screen so the current section's
+// tiles sit exactly where the plain switcher, centered, draws them. The panel
+// stays inside the margin; what does not fit scrolls, by scrollY to begin with.
+function placePanel(layout, screenHeight, margin, padding) {
+  var viewHeight = Math.min(layout.height, screenHeight - margin * 2 - padding * 2)
+  var height = viewHeight + padding * 2
+  if (!layout.current) return { y: Math.round((screenHeight - height) / 2), height: height, scrollY: 0 }
+  var bodyY = Math.round((screenHeight - layout.current.bodyHeight) / 2)
+  var y = clamp(bodyY - padding - layout.current.bodyY, margin, screenHeight - margin - height)
+  var scrollY = clamp(layout.current.bodyY + y + padding - bodyY, 0, layout.height - viewHeight)
+  return { y: Math.round(y), height: height, scrollY: Math.round(scrollY) }
 }
 
 // Push an address to the front of the recency list, bounded.
@@ -195,7 +267,8 @@ if (typeof module !== "undefined") {
     normalizeAddress: normalizeAddress, minimizedFrom: minimizedFrom, desktopHiddenFrom: desktopHiddenFrom,
     orderByRecency: orderByRecency,
     buildSections: buildSections, flatten: flatten, indexOfAddress: indexOfAddress,
-    initialAddress: initialAddress, step: step, chunk: chunk, nthCurrent: nthCurrent, touch: touch,
+    initialAddress: initialAddress, step: step, perRow: perRow, gridPosition: gridPosition,
+    layoutSections: layoutSections, placePanel: placePanel, nthCurrent: nthCurrent, touch: touch,
     displayTitle: displayTitle, MINIMIZED_WORKSPACE: MINIMIZED_WORKSPACE
   }
 }

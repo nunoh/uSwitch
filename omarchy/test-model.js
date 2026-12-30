@@ -108,4 +108,34 @@ test("titles are one bounded plain line", () => {
   assert.strictEqual(M.displayTitle("x".repeat(500)).length, 300)
 })
 
+const measures = (overview) => ({
+  overview, maxWidth: 1000, slotWidth: s => 200 * s, slotHeight: s => 150 * s, otherScale: 0.5,
+  tileGap: 0, minimizedSize: 30, minimizedGap: 8, minimizedTop: 16,
+  inset: 10, headerHeight: 20, emptyHeight: 15, spacing: 8
+})
+const section = (workspaceId, current, active, minimized) => ({
+  workspaceId, current, active: Array(active).fill({}), minimized: Array(minimized || 0).fill({})
+})
+
+test("the grid wraps and centers each row", () => {
+  assert.deepStrictEqual(M.gridPosition(0, 3, 2, 100, 50, 10, 400, false), { x: 95, y: 0 })
+  assert.deepStrictEqual(M.gridPosition(2, 3, 2, 100, 50, 10, 400, false), { x: 150, y: 60 })
+  assert.deepStrictEqual(M.gridPosition(0, 3, 2, 100, 50, 10, 400, true), { x: 205, y: 0 })
+})
+
+test("showing the other workspaces leaves the current tiles in place", () => {
+  const tilesY = (sections, overview) => {
+    const layout = M.layoutSections(sections, measures(overview))
+    const p = M.placePanel(layout, 1080, 60, 20)
+    assert.ok(p.y >= 60 && p.y + p.height <= 1020, "stays on the screen")
+    return p.y + 20 + layout.current.bodyY - p.scrollY
+  }
+  const current = section(2, true, 3, 1)
+  const plain = tilesY([current], false)
+  assert.strictEqual(tilesY([section(1, false, 2), current, section(3, false, 0)], true), plain)
+  // Too tall for the screen: it scrolls to the same place.
+  const many = n => Array.from({ length: n }, (_, i) => section(10 + i, false, 2))
+  assert.strictEqual(tilesY([...many(8), current, ...many(8)], true), plain)
+})
+
 process.exit(failures ? 1 : 0)
