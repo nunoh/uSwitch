@@ -426,6 +426,8 @@ Item {
     name: "commit"
     description: "uSwitch: raise the selected window (hold key released)"
     onPressed: root.release()
+    // Bound to a key release, which Hyprland passes on as one.
+    onReleased: root.release()
   }
   GlobalShortcut {
     appid: "uswitch"

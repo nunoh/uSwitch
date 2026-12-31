@@ -24,15 +24,17 @@ local function shortcut(name)
   return hl.dsp.global("uswitch:" .. name)
 end
 
-local function open(name)
-  return function()
-    hl.dispatch(hl.dsp.submap("uswitch"))
-    hl.dispatch(shortcut(name))
-  end
+-- Two binds on the one chord. Hyprland runs a bind that sends a global shortcut
+-- again when its key comes up, so entering the submap from that bind would
+-- enter it once more after a Super released before Tab had already left it.
+local function open(keys, description, name)
+  o.rebind(keys, description, shortcut(name))
+  hl.bind(keys, hl.dsp.submap("uswitch"))
 end
 
 local function leave(name)
   return function()
+    if hl.get_current_submap() ~= "uswitch" then return end
     hl.dispatch(shortcut(name))
     hl.dispatch(hl.dsp.submap("reset"))
   end
@@ -45,11 +47,11 @@ hl.layer_rule({ match = { namespace = "^omarchy-uswitch$" }, blur = true, ignore
 local tab = hold .. " + TAB"
 local back = hold .. " + SHIFT + TAB"
 
-o.rebind(tab, "uSwitch: switch windows", open("next"))
-o.rebind(back, "uSwitch: switch windows (backwards)", open("prev"))
+open(tab, "uSwitch: switch windows", "next")
+open(back, "uSwitch: switch windows (backwards)", "prev")
 if overview_key then
-  o.rebind(hold .. " + " .. overview_key, "uSwitch: all-workspaces overview", open("overviewNext"))
-  o.rebind(hold .. " + SHIFT + " .. overview_key, "uSwitch: all-workspaces overview (backwards)", open("overviewPrev"))
+  open(hold .. " + " .. overview_key, "uSwitch: all-workspaces overview", "overviewNext")
+  open(hold .. " + SHIFT + " .. overview_key, "uSwitch: all-workspaces overview (backwards)", "overviewPrev")
 end
 
 hl.define_submap("uswitch", function()
@@ -59,11 +61,18 @@ hl.define_submap("uswitch", function()
     hl.bind(hold .. " + " .. overview_key, shortcut("overviewNext"), { description = "uSwitch: next window (overview)" })
     hl.bind(hold .. " + SHIFT + " .. overview_key, shortcut("overviewPrev"), { description = "uSwitch: previous window (overview)" })
   end
-  -- Letting go of the hold key commits, whatever else is still held.
-  hl.bind(hold_key, leave("commit"), {
-    description = "uSwitch: raise the selected window",
-    release = true, ignore_mods = true, transparent = true, non_consuming = true,
-  })
   hl.bind("Escape", leave("cancel"), { description = "uSwitch: cancel", ignore_mods = true })
 end)
 
+-- Letting go of the hold key commits, whatever else is still held. Hyprland
+-- matches a release against the submap its press was in, which is the one from
+-- before the switcher opened, so these binds are in every submap and leave()
+-- checks for ours. They go by key code because a bind on a modifier's name does
+-- not run while another key, such as Tab, is down: left and right Super, and
+-- left Alt, which is Super on a keyboard with the two swapped in its kb_options.
+for _, key in ipairs({ "code:133", "code:134", "code:64", hold_key }) do
+  hl.bind(key, leave("commit"), {
+    description = "uSwitch: raise the selected window",
+    release = true, ignore_mods = true, transparent = true, non_consuming = true, submap_universal = true,
+  })
+end
